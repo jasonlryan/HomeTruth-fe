@@ -242,7 +242,7 @@ export const askAIChat = async (
   searchWeb = false,
   isSaved = false,
   propertyId = null,
-  itemId = null
+  applianceContext = null
 ) => {
   const res = await api.post("/api/ai_chat/chat", {
     userMessage: message,
@@ -250,7 +250,7 @@ export const askAIChat = async (
     search_web: searchWeb,
     ...(conversationId ? { conversation_id: conversationId } : {}),
     ...(propertyId ? { propertyId } : {}),
-    ...(itemId ? { itemId } : {}),
+    ...(applianceContext ? { applianceContext } : {}),
   });
   return res.data?.data;
 };

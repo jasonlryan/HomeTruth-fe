@@ -817,8 +817,8 @@ export default function AskAI() {
         currentSessionId,
         searchWeb,
         false,
-        homeId || null,
-        manualScope.itemId || null
+        propertyContext?.id || null,
+        localManualAskEnabled ? manualScope : null
       );
       if (activeAnswerRef.current !== questionId) return;
 
