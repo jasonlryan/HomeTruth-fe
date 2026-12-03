@@ -144,3 +144,14 @@ test('scope/account change discards prior resolution and ignores its late fetch'
   await screen.findByRole('button', { name: /Utility washer/ });
   expect(screen.queryByRole('link', { name: 'Open Vault copy' })).toBeNull();
 });
+
+test('same item scope is reauthorised after account change', async () => {
+  getHomeItem.mockResolvedValueOnce({ ...item, vaultManual: { documentId: 77 } });
+  const view = render(<ManualAskAction scope={{ homeId: 8, itemId: 2 }} userId={7} />);
+  expect(await screen.findByRole('link', { name: 'Open Vault copy' })).toBeVisible();
+  getHomeItem.mockRejectedValueOnce(new Error('Not authorised'));
+  view.rerender(<ManualAskAction scope={{ homeId: 8, itemId: 2 }} userId={8} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('I couldn’t check Vault.');
+  expect(screen.queryByRole('link', { name: 'Open Vault copy' })).toBeNull();
+  expect(getHomeItem).toHaveBeenCalledTimes(2);
+});

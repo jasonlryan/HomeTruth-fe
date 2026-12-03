@@ -59,7 +59,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
       if (active) setState({ error: true });
     });
     return () => { active = false; };
-  }, [homeId, itemId, retry]);
+  }, [homeId, itemId, retry, userId]);
 
   if (!itemId) return <section className="journey item-agent mt-3" aria-label="Choose your appliance">
     {!choices && <p role="status">Checking your home’s appliances…</p>}
