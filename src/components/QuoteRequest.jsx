@@ -7,6 +7,7 @@ export default function QuoteRequest({ propertyId, task }) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(null);
   const [form, setForm] = useState({ recipientName: '', recipientEmail: '', scope: task.title });
+  const [preview, setPreview] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -14,29 +15,35 @@ export default function QuoteRequest({ propertyId, task }) {
   const retry = useRef(null);
   function install(value) {
     setSaved(value?.id ? value : null);
+    setPreview(value);
+    if (!value?.id && value?.suggestions) setForm(value.suggestions);
     if (value?.id) setForm({ recipientName: value.recipient_name, recipientEmail: value.recipient_email, scope: value.scope });
     setLoaded(true);
   }
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setLoaded(false); setSaved(null); setError('');
+    setLoaded(false); setSaved(null); setPreview(null); setError('');
     setForm({ recipientName: '', recipientEmail: '', scope: task.title });
     retry.current = null;
     quoteRequest(propertyId, task.id).then(value => { if (active) install(value); }).catch(e => { if (active) setError(e.response?.data?.message || 'Could not load the request. Close and reopen to retry.'); });
     return () => { active = false; };
   }, [open, propertyId, task.id, task.title]);
   const dirty = saved && (form.recipientName !== saved.recipient_name || form.recipientEmail !== saved.recipient_email || form.scope !== saved.scope);
+  const snapshot = saved?.evidence_snapshot || (!saved && preview?.evidence_snapshot);
+  const serviceSource = snapshot?.sourceKind === 'service_history';
+  const sourceUnavailable = (saved || preview)?.evidenceAvailable === false;
   const locked = saved && ['sent', 'ambiguous'].includes(saved.status);
   async function act(action, extra = {}) {
     if (pending) return;
     setPending(true); setError('');
     try {
-      let body = { ...form, revision: saved?.revision, ...extra };
+      const sourceCycle = (saved || preview)?.source_cycle;
+      let body = { ...form, revision: saved?.revision, ...(sourceCycle && sourceCycle !== 'survey' ? { sourceCycle } : {}), ...extra };
       if (action === 'dispatch') {
         const signature = `${saved?.revision}:${outcome}`;
         if (retry.current?.signature !== signature) retry.current = { signature, id: window.crypto.randomUUID() };
-        body = { revision: saved.revision, outcome, requestId: retry.current.id };
+        body = { revision: saved.revision, outcome, requestId: retry.current.id, ...(sourceCycle && sourceCycle !== 'survey' ? { sourceCycle } : {}) };
       }
       const result = await quoteRequest(propertyId, task.id, action, body);
       install(result);
@@ -51,12 +58,13 @@ export default function QuoteRequest({ propertyId, task }) {
       <p>No contractor is contacted. Recipient addresses must end in .invalid. A quotation does not book work or prove payment or completion.</p>
       {!loaded && !error && <p role="status">Loading request…</p>}
       {loaded && <>
-        {saved?.evidence_snapshot && <div><p>Survey page {saved.evidence_snapshot.pageNumber} · saved source</p><blockquote>{saved.evidence_snapshot.excerpt}</blockquote><Link className="ht-workspace-link" to={`/documents?propertyId=${encodeURIComponent(propertyId)}&followUp=${encodeURIComponent(task.id)}`}>Review original passage</Link></div>}
-        {saved?.evidenceAvailable === false && <p role="alert">The source is unavailable or changed. Approval and delivery are blocked until you review the current evidence and save again.</p>}
+        {snapshot && !serviceSource && <div><p>Survey page {snapshot.pageNumber} · saved source</p><blockquote>{snapshot.excerpt}</blockquote><Link className="ht-workspace-link" to={`/documents?propertyId=${encodeURIComponent(propertyId)}&followUp=${encodeURIComponent(task.id)}`}>Review original passage</Link></div>}
+        {serviceSource && <div><h4>{snapshot.itemName} · previous service</h4><p>{snapshot.visit.date || 'Date unknown'} · {snapshot.visit.provider || 'Provider unknown'}</p><p>{snapshot.visit.description}</p><p>Source ({snapshot.visit.sourceKind}): {snapshot.visit.source}</p><p>Next due: {snapshot.dueDate} · {snapshot.visit.nextDateSource}</p>{snapshot.evidence && <Link to={`/documents?preview=${encodeURIComponent(snapshot.evidence.documentId)}`}>Review service evidence: {snapshot.evidence.name}</Link>}{snapshot.contact ? <p>Contact confirmed by the homeowner for this simulation: {snapshot.contact.name} · {snapshot.contact.email}. Basis: {snapshot.contact.source}. This is not independent verification or a preferred supplier.</p> : <p>The previous provider name is suggested from visit history; it is not a preferred or verified recipient. Enter the missing email and review who you want to contact for this simulation.</p>}</div>}
+        {sourceUnavailable && <p role="alert">The source is unavailable or changed. Approval and delivery are blocked until you review the current evidence and save again.</p>}
         <Field id={`quote-name-${task.id}`} label="Contractor name" value={form.recipientName} disabled={pending || locked} maxLength={180} onChange={event => setForm({ ...form, recipientName: event.target.value })} />
         <Field id={`quote-email-${task.id}`} label="Synthetic contractor email" type="email" value={form.recipientEmail} disabled={pending || locked} maxLength={254} onChange={event => setForm({ ...form, recipientEmail: event.target.value })} />
         <Field id={`quote-scope-${task.id}`} label="Work to quote for" multiline rows={4} value={form.scope} disabled={pending || locked} maxLength={6000} onChange={event => setForm({ ...form, scope: event.target.value })} />
-        {!locked && <Button variant="secondary" disabled={pending} onClick={() => act('save')}>Save request draft</Button>}
+        {!locked && <Button variant="secondary" disabled={pending || (sourceUnavailable && !saved)} onClick={() => act('save')}>Save request draft</Button>}
         {dirty && <p>Save your changes and approve the updated request before delivery.</p>}
         {saved && <p role="status">Saved revision {saved.revision} · {saved.status}</p>}
         {saved && !locked && !dirty && <>
