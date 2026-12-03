@@ -5,7 +5,8 @@ import ManufacturerManualLink from "./ManufacturerManualLink";
 import { appliancePath, savedExactManual, rememberManualContext } from "./manualAskContext";
 import "./ItemJourney.css";
 
-export default function ManualAskAction({ scope, userId, messageId }) {
+export default function ManualAskAction({ scope, userId, messageId, question = "" }) {
+  const washerIntent = /\b(?:washers?|washing machines?)\b/i.test(question);
   const [selection, setSelection] = useState(scope || {});
   const homeId = selection.homeId;
   const itemId = selection.itemId;
@@ -29,17 +30,23 @@ export default function ManualAskAction({ scope, userId, messageId }) {
       }
       const items = homeId ? await getHomeItems(homeId) : [];
       const washers = items.filter(item => item.record.category === "appliance" &&
-        /\b(?:washers?|washing machines?)\b/i.test(item.record.name));
+        (!washerIntent || /\b(?:washers?|washing machines?)\b/i.test(item.record.name)));
       if (!active) return;
-      if (washers.length === 1) choose({ homeId, itemId: washers[0].id });
+      if (washerIntent && washers.length === 1) choose({ homeId, itemId: washers[0].id });
       else setChoices({ homes, items: washers });
     }).catch(() => { if (active) setChoices({ error: true }); });
     return () => { active = false; };
-  }, [homeId, itemId, choose]);
+  }, [homeId, itemId, choose, washerIntent]);
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+
+  useEffect(() => {
+    setSelection({ homeId: scope?.homeId, itemId: scope?.itemId });
+    setState(null);
+    setSaveError("");
+  }, [scope?.homeId, scope?.itemId, userId]);
 
   useEffect(() => {
     if (!homeId || !itemId) return;
@@ -55,15 +62,15 @@ export default function ManualAskAction({ scope, userId, messageId }) {
   }, [homeId, itemId, retry]);
 
   if (!itemId) return <section className="journey item-agent mt-3" aria-label="Choose your appliance">
-    {!choices && <p role="status">Checking your home’s washing machines…</p>}
+    {!choices && <p role="status">Checking your home’s appliances…</p>}
     {choices?.error && <p role="alert">Your appliances couldn’t be loaded. <Link to={appliancePath(homeId)}>Open equipment</Link> to check access.</p>}
     {choices && !choices.error && (!homeId ? <>
-      <p>Which home is the washing machine in?</p>
+      <p>Which home is the appliance in?</p>
       {choices.homes.map(home => <button type="button" className="journey-button" key={home.property.id}
         onClick={() => choose({ homeId: home.property.id })}>{home.currentAddress?.addressLine1 || `Home ${home.property.id}`}</button>)}
       {!choices.homes.length && <Link to="/property-profile">Add your home record</Link>}
     </> : <>
-      <p>{choices.items.length ? "Which washing machine needs a manual?" : "No washing machine is recorded for this home yet."}</p>
+      <p>{choices.items.length ? "Which appliance needs a manual?" : "No matching appliance is recorded for this home yet."}</p>
       {choices.items.map(item => <button type="button" className="journey-button" key={item.id}
         onClick={() => choose({ homeId, itemId: item.id })}>{[item.record.name, item.record.room, item.record.identity.brand, item.record.identity.model || "Model unknown"].filter(Boolean).join(" · ")}</button>)}
       <Link to={appliancePath(homeId)} className="journey-link">Add or identify an appliance</Link>

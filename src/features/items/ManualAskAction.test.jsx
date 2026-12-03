@@ -95,7 +95,7 @@ test("continues the same Ask result after choosing between two washers", async (
 test("uses the sole authorised home and washer without another picker", async () => {
   getHomeItems.mockResolvedValue([{ ...item, record: { ...item.record, category: "appliance" } }]);
   getHomeItem.mockResolvedValue({ ...item, vaultManual: { documentId: 7 } });
-  render(<ManualAskAction />);
+  render(<ManualAskAction question="Find my washing machine manual" />);
   expect(await screen.findByRole("link", { name: "Open Vault copy" })).toHaveAttribute("href", "/documents?preview=7");
   expect(getHomeItems).toHaveBeenCalledWith(8);
   expect(screen.queryByRole("button", { name: /Utility washer/ })).toBeNull();
@@ -121,4 +121,26 @@ test("does not offer Bosch coverage for another manufacturer", async () => {
   renderAction();
   expect(await screen.findByText(/Open the appliance record to check its make and model/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Check Bosch for free" })).toBeNull();
+});
+
+
+test.each(["Find my oven manual", "Find my manual"])("requires appliance choice for %s rather than silently choosing a washer", async question => {
+  getHomeItems.mockResolvedValue([{ ...item, record: { ...item.record, category: "appliance" } }]);
+  render(<ManualAskAction question={question} scope={{ homeId: 8 }} />);
+  expect(await screen.findByRole("button", { name: /Utility washer/ })).toBeVisible();
+  expect(getHomeItem).not.toHaveBeenCalled();
+  expect(checkManufacturerManual).not.toHaveBeenCalled();
+});
+
+test('scope/account change discards prior resolution and ignores its late fetch', async () => {
+  let finish;
+  getHomeItem.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const view = render(<ManualAskAction scope={{ homeId: 8, itemId: 2 }} userId={7} />);
+  getPropertyRecords.mockResolvedValue([{ property: { id: 9 }, relationship: { permissionLevel: 'manage' } }]);
+  getHomeItems.mockResolvedValue([{ ...item, id: 5, record: { ...item.record, category: 'appliance' } }]);
+  view.rerender(<ManualAskAction scope={{ homeId: 9 }} userId={8} question="Find my manual" />);
+  expect(await screen.findByRole('button', { name: /Utility washer/ })).toBeVisible();
+  finish({ ...item, vaultManual: { documentId: 77 } });
+  await screen.findByRole('button', { name: /Utility washer/ });
+  expect(screen.queryByRole('link', { name: 'Open Vault copy' })).toBeNull();
 });
