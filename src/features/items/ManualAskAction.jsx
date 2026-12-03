@@ -12,6 +12,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [reloadRequired,setReloadRequired] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [searchConfirmation, setSearchConfirmation] = useState(null);
@@ -25,11 +26,11 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
   useEffect(() => {
     epoch.current++;setSaving(false);
     setSelection({homeId:scope?.homeId,itemId:scope?.itemId});
-    setResult(null);setError("");setSaved(false);setSearchConfirmation(null);
+    setResult(null);setError("");setSaved(false);setReloadRequired(false);setSearchConfirmation(null);
   },[scope?.homeId,scope?.itemId,userId,question]);
   useEffect(() => {
     let active=true;
-    setResult(null);setError("");setSaved(false);
+    setResult(null);setError("");setSaved(false);setReloadRequired(false);
     getPropertyRecords().then(async available => {
       if(!active)return;
       setHomes(available);
@@ -50,7 +51,10 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
     }).catch(failure => {
       if(active) {
         if(failure.response?.status===409)setSearchConfirmation(null);
-        setError("I couldn’t verify an answer from the appliance’s evidence. Your records have not been changed.");
+        const changed=failure.response?.status===409 &&
+          failure.response?.data?.message==='The appliance conversation changed. Reload it before continuing.';
+        setReloadRequired(changed);
+        setError(changed ? failure.response.data.message : "I couldn’t verify an answer from the appliance’s evidence. Your records have not been changed.");
       }
     });
     return()=>{active=false;};
@@ -74,7 +78,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
   </section>;
   return <section className="journey item-agent mt-3" aria-label="Appliance assistance">
     {!result&&!error&&<p role="status">Checking your appliance’s evidence and relevant operating instructions…</p>}
-    {error&&<p role="alert">{error} <button type="button" className="journey-link" onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
+    {error&&<p role="alert">{error} <button type="button" className="journey-link" onClick={()=>reloadRequired ? window.location.reload() : setRetry(n=>n+1)}>{reloadRequired ? "Reload conversation" : "Try again"}</button></p>}
     {result?.status==='choose_item'&&<>
       <p>Which appliance is your question about?</p>
       {result.choices.map(item=><button className="journey-button" type="button" key={item.id} onClick={()=>choose({homeId,itemId:item.id})}>{[item.name,item.room,item.identity.brand,item.identity.model||"Model unknown"].filter(Boolean).join(' · ')}</button>)}
