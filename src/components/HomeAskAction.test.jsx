@@ -23,3 +23,14 @@ test('unmounted account cannot replace another account answer after a pending se
  const view=render(<MemoryRouter><HomeAskAction question="My home?" messageId={44} initialResult={context} onResolved={resolved}/></MemoryRouter>);
  fireEvent.click(screen.getByRole('button',{name:'8 First Road'}));view.unmount();finish({reply:'Old account'});await Promise.resolve();expect(resolved).not.toHaveBeenCalled();
 });
+
+test('refreshed result cancels a pending selection and replaces stale choices',async()=>{
+ let finish;resumeHomeQuestion.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));const resolved=jest.fn();
+ const props={question:'My home?',messageId:44,initialResult:context,onResolved:resolved};
+ const view=render(<MemoryRouter><HomeAskAction {...props}/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:'8 First Road'}));
+ view.rerender(<MemoryRouter><HomeAskAction {...props} initialResult={{status:'property_required',properties:[{id:10,label:'10 Current Road'}]}}/></MemoryRouter>);
+ expect(screen.queryByRole('button',{name:'8 First Road'})).toBeNull();
+ expect(screen.getByRole('button',{name:'10 Current Road'})).toBeEnabled();
+ finish({reply:'Stale selection'});await Promise.resolve();expect(resolved).not.toHaveBeenCalled();
+});
