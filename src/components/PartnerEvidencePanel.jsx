@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isLocalDemoOrigin } from "../utils/localDemo";
 import HTGlyph from "./HTGlyph";
 import {
   exportPartnerEvidence,
@@ -17,10 +18,14 @@ const button =
 const input =
   "min-h-11 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-surface-default)] px-3 text-sm";
 
-export default function PartnerEvidencePanel({ entry }) {
+export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
   const canView = entry.capabilities?.includes("report:view");
   const canExport = entry.capabilities?.includes("report:export");
-  const [month, setMonth] = useState(lastCompleteMonth);
+  const [initialMonth] = useState(() =>
+    isLocalDemoOrigin() && entry.programme.programmeKey === "ht331-synthetic-evidence-v1"
+      ? "2026-10" : lastCompleteMonth()
+  );
+  const [month, setMonth] = useState(initialMonth);
   const [campaignId, setCampaignId] = useState("");
   const [report, setReport] = useState(null);
   const [definitions, setDefinitions] = useState(null);
@@ -54,17 +59,17 @@ export default function PartnerEvidencePanel({ entry }) {
     setError("");
     setNotice("");
   };
-  const load = async () => {
+  const load = useCallback(async (selectedFilters) => {
     const current = ++request.current;
     setLoading(true);
     setReport(null);
     setError("");
     setNotice("");
     try {
-      const data = await getPartnerEvidence(entry.programme.id, filters());
+      const data = await getPartnerEvidence(entry.programme.id, selectedFilters);
       if (request.current !== current) return;
       setReport(data);
-      if (!campaignId && data.partitions)
+      if (!selectedFilters.campaignId && data.partitions)
         setCampaigns(data.partitions.map((partition) => partition.campaign));
     } catch (failure) {
       if (request.current === current)
@@ -75,7 +80,11 @@ export default function PartnerEvidencePanel({ entry }) {
     } finally {
       if (request.current === current) setLoading(false);
     }
-  };
+  }, [entry.programme.id]);
+  useEffect(() => {
+    if (loadOnOpen && canView) load({ month: initialMonth });
+  }, [load, loadOnOpen, canView, initialMonth]);
+
   const download = async () => {
     const current = request.current;
     setExporting(true);
@@ -156,7 +165,7 @@ export default function PartnerEvidencePanel({ entry }) {
           <button
             type="button"
             className={button}
-            onClick={load}
+            onClick={() => load(filters())}
             disabled={loading || !month}
           >
             <HTGlyph name="refresh" size={16} />
