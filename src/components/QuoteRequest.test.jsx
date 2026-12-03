@@ -49,3 +49,12 @@ test('reconciliation identifies the original attempt and does not invoke dispatc
   fireEvent.click(await screen.findByText('Simulate check: delivery confirmed'));
   await waitFor(() => expect(quoteRequest).toHaveBeenLastCalledWith(1, 3, 'reconcile', expect.objectContaining({ revision: 1, dispatchId: 9, outcome: 'sent' })));
 });
+test('service preview prepopulates owner confirmed contact and scope without saving or approving', async () => {
+  quoteRequest.mockResolvedValue({ request: null, evidenceAvailable: true, suggestions: { recipientName: 'Alder', recipientEmail: 'alder@example.invalid', scope: 'Service the boiler' }, evidence_snapshot: { sourceKind: 'service_history', itemId: 4, itemName: 'Kitchen boiler', dueDate: '2027-01-01', visit: { date: '2026-01-01', provider: 'Alder', description: 'Completed service', sourceKind: 'owner_declaration', source: 'Owner service record', nextDateSource: 'Invoice due date' }, contact: { name: 'Alder', email: 'alder@example.invalid', source: 'Checked synthetic invoice' } } });
+  view(); fireEvent.click(screen.getByText('Request a contractor quote'));
+  expect(await screen.findByDisplayValue('alder@example.invalid')).toBeVisible();
+  expect(screen.getByText('Kitchen boiler · previous service')).toBeVisible();
+  expect(screen.getByDisplayValue('Service the boiler')).toBeVisible();
+  expect(quoteRequest).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Approve this recipient, scope and evidence')).toBeNull();
+});

@@ -48,3 +48,11 @@ test('completion bounds the actual date and switching provenance removes a hidde
   expect(appendItemVisit.mock.calls[0][2].event.sourceKind).toBe('owner_declaration');
   expect(appendItemVisit.mock.calls[0][2].event.evidenceId).toBeUndefined();
 });
+test('eligible current reminder uses the shared persisted quote flow instead of a copied enquiry', () => {
+  process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED = 'true';
+  const event = { eventId: 'service-1', visitId: 'visit-1', status: 'completed', date: '2026-01-01', type: 'service', description: 'Serviced', provider: 'Alder' };
+  render(<ServiceVisits item={{ ...item, record: { ...item.record, history: [event] }, serviceReminder: { id: 42, canRequestQuote: true, status: 'open', dueDate: '2027-01-01', basis: { eventId: 'service-1' } } }} homeId={8} canManage onSaved={() => {}} />);
+  expect(screen.getByText('Request a contractor quote')).toBeInTheDocument();
+  expect(screen.queryByText('Draft repeat enquiry')).toBeNull();
+  delete process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED;
+});

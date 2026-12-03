@@ -60,7 +60,7 @@ function TaskList({ tasks, empty, profilePath, propertyId, canContribute, userId
                 </Button>
               )}
             </div>
-            {canOpenPassage && canContribute && process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED === 'true' && <QuoteRequest key={`${propertyId}:${userId}:${task.id}`} propertyId={propertyId} task={task} />}
+            {(canOpenPassage || (visitPath && String(task.assignedUserId) === String(userId))) && canContribute && process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED === 'true' && <QuoteRequest key={`${propertyId}:${userId}:${task.id}`} propertyId={propertyId} task={task} />}
           </li>
         );
       })}
