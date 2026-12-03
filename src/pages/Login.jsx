@@ -145,18 +145,12 @@ export default function Login({ comingSoon = false }) {
         return;
       }
 
-      // Check if this is a new user
-      const isNewUser = localStorage.getItem("new_user") === "true";
-      
-      if (isNewUser && !localAdmin) {
-        // Redirect new users to welcome page
-        navigate("/welcome", { replace: true, state: { startHomeRecord: startingRecord } });
-      } else if (localAdmin ? startingRecord : redirectTo?.startsWith("/")) {
+      if (localAdmin ? startingRecord : redirectTo?.startsWith("/")) {
         navigate(redirectTo, { replace: true, state: { claimHomepageAnswer: startingRecord } });
       } else if (localAdmin) {
         navigate("/admin/operations", { replace: true });
       } else {
-        // Default behavior (normal login) - Dashboard will check for quiz completion
+        // Continue to the ordinary workspace without an onboarding gate.
         navigate("/dashboard", { replace: true });
       }
     } catch (err) {
