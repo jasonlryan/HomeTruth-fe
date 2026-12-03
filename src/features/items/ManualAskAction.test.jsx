@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { checkManufacturerManual, getHomeItem, getPropertyRecords, registerManufacturerManual } from "../../api/api";
+import { checkManufacturerManual, getHomeItem, getHomeItems, getPropertyRecords, registerManufacturerManual } from "../../api/api";
 import ManualAskAction from "./ManualAskAction";
 
 jest.mock("react-router-dom", () => ({
@@ -9,6 +9,7 @@ jest.mock("react-router-dom", () => ({
 jest.mock("../../api/api", () => ({
   checkManufacturerManual: jest.fn(),
   getHomeItem: jest.fn(),
+  getHomeItems: jest.fn(),
   getPropertyRecords: jest.fn(),
   keepVaultManual: jest.fn(),
   registerManufacturerManual: jest.fn(),
@@ -73,4 +74,51 @@ test("hides an untrusted or mismatched manufacturer result", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Check Bosch for free" }));
   expect(await screen.findByText("I couldn’t find an official Bosch manual link for this exact model.")).toBeVisible();
   expect(screen.queryByRole("link", { name: "Open manufacturer PDF" })).toBeNull();
+});
+
+
+test("continues the same Ask result after choosing between two washers", async () => {
+  getHomeItems.mockResolvedValue([
+    { ...item, record: { ...item.record, category: "appliance", name: "Kitchen washer", room: "Kitchen" } },
+    { ...item, id: 3, record: { ...item.record, category: "appliance", name: "Utility washer", room: "Utility" } },
+  ]);
+  getHomeItem.mockResolvedValue({ ...item, id: 3, manufacturerManualLink: link });
+  render(<ManualAskAction scope={{ homeId: 8 }} userId={7} messageId={20} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Utility washer · Utility/ }));
+  expect(await screen.findByRole("link", { name: "Open manufacturer PDF" })).toHaveAttribute("href", link.manualUrl);
+  expect(getHomeItem).toHaveBeenCalledWith(8, 3);
+  expect(checkManufacturerManual).not.toHaveBeenCalled();
+  expect(registerManufacturerManual).not.toHaveBeenCalled();
+  expect(JSON.parse(sessionStorage.getItem("ht-manual-context:7:20"))).toEqual({ homeId: 8, itemId: 3 });
+});
+
+test("uses the sole authorised home and washer without another picker", async () => {
+  getHomeItems.mockResolvedValue([{ ...item, record: { ...item.record, category: "appliance" } }]);
+  getHomeItem.mockResolvedValue({ ...item, vaultManual: { documentId: 7 } });
+  render(<ManualAskAction />);
+  expect(await screen.findByRole("link", { name: "Open Vault copy" })).toHaveAttribute("href", "/documents?preview=7");
+  expect(getHomeItems).toHaveBeenCalledWith(8);
+  expect(screen.queryByRole("button", { name: /Utility washer/ })).toBeNull();
+});
+
+test("keeps identical models separate and shows an unknown identity honestly", async () => {
+  getHomeItems.mockResolvedValue([
+    { ...item, record: { ...item.record, category: "appliance", room: "Kitchen" } },
+    { ...item, id: 3, record: { ...item.record, category: "appliance", room: "Utility" } },
+    { ...item, id: 4, record: { name: "Unknown washing machine", category: "appliance", identity: {} } },
+  ]);
+  getHomeItem.mockResolvedValue({ ...item, record: { name: "Unknown washing machine", identity: {} } });
+  render(<ManualAskAction scope={{ homeId: 8 }} />);
+  expect(await screen.findByRole("button", { name: /Kitchen · Bosch · WAN28201GB/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: /Utility · Bosch · WAN28201GB/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Unknown washing machine · Model unknown/ }));
+  expect(await screen.findByText(/Open the appliance record to check its make and model/)).toBeVisible();
+  expect(checkManufacturerManual).not.toHaveBeenCalled();
+});
+
+test("does not offer Bosch coverage for another manufacturer", async () => {
+  getHomeItem.mockResolvedValue({ ...item, record: { ...item.record, identity: { brand: "Other", model: "W100" } } });
+  renderAction();
+  expect(await screen.findByText(/Open the appliance record to check its make and model/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Check Bosch for free" })).toBeNull();
 });
