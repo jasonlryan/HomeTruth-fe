@@ -1,3 +1,4 @@
+import HomeAskAction, { homeAction } from '../components/HomeAskAction';
 import SurveyAskAction, { surveyAction } from "../features/surveys/SurveyAskAction";
 import GuestClaimRecovery from "../components/GuestClaimRecovery";
 import { useAuth } from "../context/AuthContext";
@@ -187,7 +188,7 @@ export default function AskAI() {
   const [isChatHistoryVisible, setIsChatHistoryVisible] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [streamingMessageId, setStreamingMessageId] = useState(null);
-  const [searchWeb, setSearchWeb] = useState(true);
+  const [searchWeb, setSearchWeb] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState(null);
 
   const toStableResponseKey = (value) => {
@@ -788,6 +789,7 @@ export default function AskAI() {
         content: fullResponse,
         actions,
         manualScope,
+        homeContext: result.homeContext,
         surveyResult: result.surveyResult,
         surveyOwnerId: user?.id,
         time,
@@ -1477,7 +1479,11 @@ export default function AskAI() {
                             messageId={pair.answer.id}
                             onSave={() => toggleSaveQAPair(pair.id)}
                             isSaved={isQAPairSaved(pair)}
-                            action={surveyAction(pair.answer.actions) ? <SurveyAskAction key={`${user?.id}:${pair.answer.id}`} userId={user?.id} messageId={pair.answer.chatHistoryId} action={surveyAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} question={pair.question.content} initialResult={pair.answer.surveyOwnerId === user?.id ? pair.answer.surveyResult : null} /> : localManualAskEnabled && isManualAction(pair.answer.actions) &&
+                            action={homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
+                              if (result.propertyId) setPropertyContext({id: result.propertyId, label: home?.label || `Property ${result.propertyId}`});
+                              const latest = result.chatHistory?.[result.chatHistory.length - 1];
+                              setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', actions: result.actions || latest?.actions || [], homeContext: null, surveyResult: result.surveyResult, surveyOwnerId: user?.id } : message));
+                            }} /> : surveyAction(pair.answer.actions) ? <SurveyAskAction key={`${user?.id}:${pair.answer.id}`} userId={user?.id} messageId={pair.answer.chatHistoryId} action={surveyAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} question={pair.question.content} initialResult={pair.answer.surveyOwnerId === user?.id ? pair.answer.surveyResult : null} /> : localManualAskEnabled && isManualAction(pair.answer.actions) &&
                               <ManualAskAction key={pair.answer.id} userId={user?.id} messageId={pair.answer.chatHistoryId} question={pair.question.content}
                                 scope={manualScopeFor(pair.answer.actions, pair.answer.manualScope ?? readManualContext(user?.id, pair.answer.chatHistoryId))} />}
                             isStreaming={streamingMessageId === pair.answer.id}

@@ -990,3 +990,10 @@ export const resumeSurveyQuestion = async (question, chatHistoryId, scope) => {
   const res = await api.post("/api/ai_chat/chat", { userMessage:question, surveyContext:{...scope,chatHistoryId} });
   return res.data?.data?.surveyResult;
 };
+
+export const resumeHomeQuestion = async (question, chatHistoryId, conversationId, propertyId) => {
+  const res = await api.post('/api/ai_chat/chat', { userMessage: question, search_web: false,
+    homeContext: { chatHistoryId }, ...(conversationId ? { conversation_id: conversationId } : {}),
+    ...(propertyId ? { propertyId } : {}) });
+  return res.data?.data;
+};
