@@ -110,3 +110,15 @@ test('other evidence conflicts retain retry behavior',async()=>{
  expect(await screen.findByRole('button',{name:'Try again'})).toBeVisible();
  expect(screen.queryByRole('button',{name:'Reload conversation'})).toBeNull();
 });
+
+test('parent echo of the clarified scope preserves the verified answer', async () => {
+ resolveApplianceQuestion.mockResolvedValueOnce({status:'choose_item',question,choices:[{id:2,name:'Utility washer',identity:{brand:'Bosch',model:'W100'}}]});
+ const view=render(<ManualAskAction question={question} userId={7} messageId={30} scope={{homeId:8}}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Utility washer · Bosch · W100'}));
+ expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ // AskAI reads the persisted resolved item on a later parent render.
+ view.rerender(<ManualAskAction question={question} userId={7} messageId={30} scope={{homeId:8,itemId:2}}/>);
+ expect(screen.getByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ expect(screen.queryByText(/Checking your appliance/)).toBeNull();
+ expect(resolveApplianceQuestion).toHaveBeenCalledTimes(2);
+});

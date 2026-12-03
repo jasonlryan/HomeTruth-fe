@@ -7,6 +7,8 @@ import "./ItemJourney.css";
 // The API owns evidence selection, manufacturer lookup and passage verification.
 export default function ManualAskAction({ scope, userId, messageId, question = "" }) {
   const epoch=useRef(0);
+  const context=useRef({userId,question});
+  const selected=useRef(scope || {});
   const [selection, setSelection] = useState(scope || {});
   const [homes, setHomes] = useState(null);
   const [result, setResult] = useState(null);
@@ -17,6 +19,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
   const [saved, setSaved] = useState(false);
   const [searchConfirmation, setSearchConfirmation] = useState(null);
   const homeId=selection.homeId, itemId=selection.itemId;
+  selected.current=selection;
   function choose(next) {
     setSearchConfirmation(null);
     setSelection(next);
@@ -24,6 +27,11 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
     rememberManualContext(userId,next);
   }
   useEffect(() => {
+    const changedContext=context.current.userId!==userId || context.current.question!==question;
+    context.current={userId,question};
+    // The parent rehydrates our persisted clarification on its next render.
+    // An identical echo must not erase a result without starting a new lookup.
+    if(!changedContext && selected.current.homeId===scope?.homeId && selected.current.itemId===scope?.itemId)return;
     epoch.current++;setSaving(false);
     setSelection({homeId:scope?.homeId,itemId:scope?.itemId});
     setResult(null);setError("");setSaved(false);setReloadRequired(false);setSearchConfirmation(null);
