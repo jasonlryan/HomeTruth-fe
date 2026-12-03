@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import ItemWorkspace from './ItemWorkspace';
 import * as api from '../../api/api';
+jest.mock('./manualAskContext',()=>({...jest.requireActual('./manualAskContext'),localManualAskEnabled:true}));
 jest.mock('../../api/api', () => ({
+  getPropertyRecords: jest.fn(),
+  resolveApplianceQuestion: jest.fn(),
   getHomeItems: jest.fn(),
   getHomeItem: jest.fn(),
   createHomeItem: jest.fn(),
@@ -352,3 +355,19 @@ test('legacy unsaved history remains recoverable without entering the removed re
  expect(JSON.parse(sessionStorage.getItem(key)).draft.history).toEqual(draft.draft.history);
  expect(api.updateHomeItem).not.toHaveBeenCalled();
 });
+
+for (const source of [{title:'Saved manual',documentId:9},{title:'Official manual',manualUrl:'https://example.com/manual.pdf',sourceUrl:'https://example.com/model'}]) {
+ test(`item operating question uses shared resolver with ${source.title}`,async()=>{
+  api.getHomeItem.mockResolvedValue({...item,evidence:[]});
+  api.getPropertyRecords.mockResolvedValue([{property:{id:42}}]);
+  api.resolveApplianceQuestion.mockResolvedValue({status:'ready',itemId:item.id,source,answer:{statements:[{quote:'Remove and rinse the drawer.',page:34}]}});
+  show('/my-home/items?home=42&item=7');
+  const input=await screen.findByLabelText('Appliance question');
+  const question='How do I clean the detergent drawer of my washing machine?';
+  fireEvent.change(input,{target:{value:question}});
+  fireEvent.click(screen.getByRole('button',{name:'Check operating instructions'}));
+  expect(await screen.findByText('Remove and rinse the drawer.')).toBeVisible();
+  expect(api.resolveApplianceQuestion).toHaveBeenCalledWith(42,{question,itemId:7});
+  expect(api.askItemAI).not.toHaveBeenCalled();
+ });
+}

@@ -38,7 +38,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
         return;
       }
       if(!available.some(home=>String(home.property.id)===String(homeId))) throw new Error('Home unavailable');
-      const response=await resolveApplianceQuestion(homeId,{question,...(itemId?{itemId:Number(itemId)}:{}),...(searchConfirmation?.homeId===homeId&&searchConfirmation?.itemId===Number(itemId)&&searchConfirmation?.question===question?{searchConfirmation:searchConfirmation.value}:{})});
+      const response=await resolveApplianceQuestion(homeId,{question,...(messageId?{chatHistoryId:messageId}:{}),...(itemId?{itemId:Number(itemId)}:{}),...(searchConfirmation?.homeId===homeId&&searchConfirmation?.itemId===Number(itemId)&&searchConfirmation?.question===question?{searchConfirmation:searchConfirmation.value}:{})});
       if(active) {
         setResult(response);
         if(response.itemId) {

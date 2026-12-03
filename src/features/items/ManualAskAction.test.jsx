@@ -18,7 +18,7 @@ test('genuine item clarification preserves exact original question and continues
  render(<ManualAskAction question={question} scope={{homeId:8}} userId={7} messageId={20}/>);
  fireEvent.click(await screen.findByRole('button',{name:'Utility washer · Bosch · W100'}));
  expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
- expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,itemId:2});
+ expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,chatHistoryId:20,itemId:2});
  expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:20'))).toEqual({homeId:8,itemId:2});
 });
 test('saving a reference remains a separate explicit decision after answer',async()=>{
@@ -84,4 +84,15 @@ test('server-resolved sole appliance persists scope for subsequent questions and
  expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:selected'))).toEqual({homeId:8,itemId:2});
  expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:30'))).toEqual({homeId:8,itemId:2});
  expect(resolveApplianceQuestion).toHaveBeenCalledTimes(1);
+});
+
+test('replayed action scope retains clarified item without browser storage',async()=>{
+ const {manualScopeFor}=require('./manualAskContext');
+ sessionStorage.clear();
+ const actions=[{actionId:'find_appliance_manual',homeId:8,itemId:2}];
+ render(<ManualAskAction question={question} userId={7} messageId={20} scope={manualScopeFor(actions,null)}/>);
+ expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ expect(resolveApplianceQuestion).toHaveBeenCalledWith(8,{question,chatHistoryId:20,itemId:2});
+ expect(manualScopeFor([{actionId:'find_appliance_manual',homeId:8}],{homeId:8,itemId:2}).itemId).toBe(2);
+ expect(manualScopeFor([{actionId:'find_appliance_manual',homeId:9}],{homeId:8,itemId:2}).itemId).toBeUndefined();
 });
