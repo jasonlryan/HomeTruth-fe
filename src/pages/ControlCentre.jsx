@@ -46,7 +46,7 @@ function TaskList({ tasks, empty, profilePath, propertyId, canContribute, userId
                   <HTGlyph name="document" size={16} className="mr-2 inline-block align-baseline" /> Open survey passage
                 </Link>
               ) : documentId ? (
-                <Link className="ht-workspace-link" to={`/documents?preview=${encodeURIComponent(documentId)}`} state={{ sourcePropertyId: propertyId, fromControlCentre: true }}>
+                <Link className="ht-workspace-link" to={`/documents?preview=${encodeURIComponent(documentId)}`} state={{ sourcePropertyId: propertyId, sourceUserId: userId, fromControlCentre: true }}>
                   Open document in Vault
                 </Link>
               ) : localManualAskEnabled && visitPath ? (
