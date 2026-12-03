@@ -20,16 +20,19 @@ export default function QuoteRequest({ propertyId, task }) {
   useEffect(() => {
     if (!open) return;
     let active = true;
+    setLoaded(false); setSaved(null); setError('');
+    setForm({ recipientName: '', recipientEmail: '', scope: task.title });
+    retry.current = null;
     quoteRequest(propertyId, task.id).then(value => { if (active) install(value); }).catch(e => { if (active) setError(e.response?.data?.message || 'Could not load the request. Close and reopen to retry.'); });
     return () => { active = false; };
-  }, [open, propertyId, task.id]);
+  }, [open, propertyId, task.id, task.title]);
   const dirty = saved && (form.recipientName !== saved.recipient_name || form.recipientEmail !== saved.recipient_email || form.scope !== saved.scope);
   const locked = saved && ['sent', 'ambiguous'].includes(saved.status);
-  async function act(action) {
+  async function act(action, extra = {}) {
     if (pending) return;
     setPending(true); setError('');
     try {
-      let body = { ...form, revision: saved?.revision };
+      let body = { ...form, revision: saved?.revision, ...extra };
       if (action === 'dispatch') {
         const signature = `${saved?.revision}:${outcome}`;
         if (retry.current?.signature !== signature) retry.current = { signature, id: window.crypto.randomUUID() };
@@ -64,8 +67,12 @@ export default function QuoteRequest({ propertyId, task }) {
           </>}
         </>}
         {saved?.status === 'failed' && <p>Simulated delivery failed. The request remains approved; retry delivery when ready.</p>}
-        {saved?.status === 'ambiguous' && <p>The simulated delivery result is unknown. Sending again is blocked to avoid duplicates.</p>}
-        {saved?.dispatches?.map(item => <p key={item.id}>Simulated attempt {item.id}: {item.outcome}</p>)}
+        {saved?.status === 'ambiguous' && <p>The simulated delivery result is unknown. Check the original delivery identity before trying again.</p>}
+        {saved?.dispatches?.map(item => <div key={item.id}><p>Simulated attempt {item.id}: {item.outcome}{item.reconciled_outcome ? ` · checked result: ${item.reconciled_outcome}` : ''}</p>
+          {item.outcome === 'ambiguous' && !item.reconciled_outcome && <><p>Check simulated attempt {item.id} ({item.request_key}) against its original delivery record.</p>
+            <Button variant="secondary" disabled={pending || !saved.evidenceAvailable} onClick={() => act('reconcile', { dispatchId: item.id, outcome: 'sent' })}>Simulate check: delivery confirmed</Button>
+            <Button variant="secondary" disabled={pending || !saved.evidenceAvailable} onClick={() => act('reconcile', { dispatchId: item.id, outcome: 'failed' })}>Simulate check: not delivered</Button></>}
+        </div>)}
         {saved?.status === 'sent' && !saved.quotation && <Button variant="secondary" disabled={pending || !saved.evidenceAvailable} onClick={() => act('reply')}>Simulate contractor reply</Button>}
         {saved?.quotation && <article><h4>Synthetic contractor quotation</h4><p>{saved.quotation.recipient_name} · {saved.quotation.recipient_email}</p><p>{saved.quotation.currency} {saved.quotation.amount}</p><p>{saved.quotation.vat_statement || 'VAT not supplied.'}</p><p>{saved.quotation.valid_until ? `Valid until ${saved.quotation.valid_until}` : 'Validity not supplied.'}</p><p>{saved.quotation.scope}</p><p>No booking, payment or completed work is recorded.</p></article>}
       </>}

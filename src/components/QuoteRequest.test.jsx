@@ -33,3 +33,19 @@ test('unknown outcome recovery retries the same dispatch key', async () => {
   await waitFor(() => expect(quoteRequest).toHaveBeenCalledTimes(3));
   expect(quoteRequest.mock.calls[1]).toEqual(quoteRequest.mock.calls[2]);
 });
+test('reopening clears an old draft when the refreshed request fails', async () => {
+  quoteRequest.mockResolvedValueOnce(saved).mockRejectedValueOnce(new Error('denied')); view();
+  fireEvent.click(screen.getByText('Request a contractor quote'));
+  await screen.findByDisplayValue(saved.recipient_email);
+  fireEvent.click(screen.getByText('Close quote request'));
+  fireEvent.click(screen.getByText('Request a contractor quote'));
+  await screen.findByRole('alert');
+  expect(screen.queryByDisplayValue(saved.recipient_email)).toBeNull();
+  expect(screen.queryByText('Approve this recipient, scope and evidence')).toBeNull();
+});
+test('reconciliation identifies the original attempt and does not invoke dispatch', async () => {
+  quoteRequest.mockResolvedValueOnce({ ...saved, status: 'ambiguous', dispatches: [{ id: 9, request_key: 'known-request-key', outcome: 'ambiguous' }] }).mockResolvedValueOnce({ ...saved, status: 'sent' }); view();
+  fireEvent.click(screen.getByText('Request a contractor quote'));
+  fireEvent.click(await screen.findByText('Simulate check: delivery confirmed'));
+  await waitFor(() => expect(quoteRequest).toHaveBeenLastCalledWith(1, 3, 'reconcile', expect.objectContaining({ revision: 1, dispatchId: 9, outcome: 'sent' })));
+});
