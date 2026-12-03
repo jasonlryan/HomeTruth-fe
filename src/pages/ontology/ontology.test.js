@@ -52,3 +52,21 @@ test('pilot activity preserves reporting limits and all conceptual edges resolve
     expect(ids).toContain(edge.target);
   }
 });
+
+
+test('service visits map to item JSON history and sourced reminders without inventing a table or FK', () => {
+  const data = diagram(ontologyHtml);
+  const schema = diagram(databaseHtml);
+  const visit = data.nodes.find(node => node.id === 'maintenance');
+  expect(visit.planned).toBe(false);
+  expect(visit.mapping).toEqual(['home_items.record.history']);
+  expect(visit.description).toContain('append-only revisions');
+  expect(visit.description).toContain('a quote is not completed work');
+  expect(visit.description).toContain('Legacy history rows remain intact');
+  expect(schema.nodes.find(node => node.id === 'home_items').columns).toContainEqual(expect.objectContaining({ name: 'record' }));
+  expect(schema.nodes.some(node => node.id === 'maintenance_events')).toBe(false);
+  expect(data.edges).toContainEqual(expect.objectContaining({ source: 'item', target: 'maintenance', planned: false }));
+  expect(data.edges).toContainEqual(expect.objectContaining({ source: 'maintenance', target: 'itemevidence', label: expect.stringContaining('not FK') }));
+  expect(data.edges).toContainEqual(expect.objectContaining({ source: 'maintenance', target: 'task', label: expect.stringContaining('sourced next date') }));
+  expect(data.nodes.find(node => node.id === 'task').description).toContain('not a database foreign key');
+});
