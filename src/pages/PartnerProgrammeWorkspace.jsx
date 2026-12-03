@@ -92,7 +92,7 @@ function AuditPanel({ entry, onClose }) {
   );
 }
 
-function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy }) {
+function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy, expanded, onClose }) {
   const state = programmeAccessState(entry);
   const canAudit = entry.capabilities?.includes("audit:view");
   const canOpen = entry.capabilities?.includes("programme:view");
@@ -110,7 +110,7 @@ function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy }) {
             <p className="mt-1 text-sm text-[var(--color-text-muted)]">{entry.partner?.name} · {entry.partner?.partnerType?.replaceAll("_", " ")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canOpen && <button type="button" className={primaryButton} disabled={busy} onClick={() => onOpen(entry)}>{busy ? <HTGlyph name="refresh" size={16} className="animate-spin" /> : <HTGlyph name="building" size={16} />} Open programme</button>}
+            {canOpen && <button type="button" className={primaryButton} aria-expanded={expanded} disabled={busy} onClick={() => expanded ? onClose() : onOpen(entry)}>{busy ? <HTGlyph name="refresh" size={16} className="animate-spin" /> : <HTGlyph name="building" size={16} />} {expanded ? "Close programme" : "Open programme"}</button>}
             {canAudit && <button type="button" className={secondaryButton} onClick={() => onAudit(selectedAudit ? null : entry)}><HTGlyph name="task" size={16} /> {selectedAudit ? "Hide audit" : "View audit"}</button>}
           </div>
         </div>
@@ -121,26 +121,28 @@ function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy }) {
           </div>
         )}
 
-        <div className="mt-5 grid gap-3 md:grid-cols-3">
-          <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
-            <HTGlyph name="consent" size={19} className="text-[var(--color-success)]" />
-            <h3 className="mt-3 font-bold text-[var(--color-text-default)]">Current capabilities</h3>
-            <ul className="mt-2 space-y-1 text-sm text-[var(--color-text-muted)]">
-              {entry.capabilities?.length ? entry.capabilities.map((capability) => <li key={capability}>{capabilityLabel(capability)}</li>) : <li>No operational capabilities</li>}
-            </ul>
-          </section>
-          <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
-            <HTGlyph name="analytics" size={19} className="text-[var(--color-accent)]" />
-            <h3 className="mt-3 font-bold text-[var(--color-text-default)]">Aggregate evidence</h3>
-            <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">Review monthly campaign evidence below. Reporting requires programme approval, current consent and privacy thresholds.</p>
-          </section>
-          <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
-            <HTGlyph name="document-locked" size={19} className="text-[var(--color-secondary)]" />
-            <h3 className="mt-3 font-bold text-[var(--color-text-default)]">Always excluded</h3>
-            <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">Individual homeowner, property, document, task, profile, chat and event records.</p>
-          </section>
-        </div>
-        {state.operational && <PartnerEvidencePanel key={`${entry.programme.id}:${entry.role}`} entry={entry} />}
+        {expanded && <>
+          <div className="mt-5 grid gap-3 md:grid-cols-3">
+            <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
+              <HTGlyph name="consent" size={19} className="text-[var(--color-success)]" />
+              <h3 className="mt-3 font-bold text-[var(--color-text-default)]">Current capabilities</h3>
+              <ul className="mt-2 space-y-1 text-sm text-[var(--color-text-muted)]">
+                {entry.capabilities?.length ? entry.capabilities.map((capability) => <li key={capability}>{capabilityLabel(capability)}</li>) : <li>No operational capabilities</li>}
+              </ul>
+            </section>
+            <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
+              <HTGlyph name="analytics" size={19} className="text-[var(--color-accent)]" />
+              <h3 className="mt-3 font-bold text-[var(--color-text-default)]">{entry.capabilities?.includes("report:view") ? "Aggregate evidence" : "Metric definitions"}</h3>
+              <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">{entry.capabilities?.includes("report:view") ? "Review consent-filtered monthly campaign evidence below." : "Review the definitions and privacy thresholds used for reporting."}</p>
+            </section>
+            <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
+              <HTGlyph name="document-locked" size={19} className="text-[var(--color-secondary)]" />
+              <h3 className="mt-3 font-bold text-[var(--color-text-default)]">Always excluded</h3>
+              <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">Individual homeowner, property, document, task, profile, chat and event records.</p>
+            </section>
+          </div>
+          {state.operational && <PartnerEvidencePanel key={`${entry.programme.id}:${entry.role}`} entry={entry} loadOnOpen />}
+        </>}
         {selectedAudit && <AuditPanel entry={entry} onClose={() => onAudit(null)} />}
       </div>
     </article>
@@ -151,15 +153,15 @@ export default function PartnerProgrammeWorkspace() {
   const [programmes, setProgrammes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
+  const [openId, setOpenId] = useState(null);
   const [auditId, setAuditId] = useState(null);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
+      setOpenId(null);
       setError("");
-      setNotice("");
       setProgrammes(await getPartnerProgrammes());
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Partner programmes could not be loaded.");
@@ -175,10 +177,11 @@ export default function PartnerProgrammeWorkspace() {
   const openProgramme = async (entry) => {
     try {
       setBusyId(entry.programme.id);
+      setOpenId(null);
       setError("");
       const current = await getPartnerProgramme(entry.programme.id);
       setProgrammes((items) => items.map((item) => item.programme.id === current.programme.id ? current : item));
-      setNotice(`${current.programme.name} access was checked and recorded.`);
+      setOpenId(current.programme.id);
     } catch (requestError) {
       const accessError =
         requestError.response?.data?.message ||
@@ -214,7 +217,6 @@ export default function PartnerProgrammeWorkspace() {
           <div><h2 className="font-bold text-[var(--color-text-default)]">Aggregate-only by default</h2><p className="mt-1 text-sm leading-6 text-[var(--color-text-muted)]">Every programme is isolated. Access to one programme never grants access to another, and no role shown here permits individual homeowner data.</p></div>
         </section>
 
-        {notice && <div role="status" className="mt-5 flex gap-2 rounded-[var(--radius-md)] border border-[var(--color-success)] bg-[color-mix(in_srgb,var(--color-success)_8%,var(--color-surface-default))] p-4 text-sm"><HTGlyph name="success" size={18} className="text-[var(--color-success)]" />{notice}</div>}
         {error && <div role="alert" className="mt-5 flex gap-2 rounded-[var(--radius-md)] border border-[var(--color-action-primary)] bg-[color-mix(in_srgb,var(--color-action-primary)_8%,var(--color-surface-default))] p-4 text-sm"><HTGlyph name="warning" size={18} className="text-[var(--color-action-primary)]" />{error}</div>}
 
         <section className="mt-6" aria-labelledby="assigned-programmes">
@@ -222,7 +224,7 @@ export default function PartnerProgrammeWorkspace() {
           {loading ? (
             <div className={`${surface} mt-4 flex min-h-48 items-center justify-center text-[var(--color-text-muted)]`}><HTGlyph name="refresh" size={18} className="mr-2 animate-spin" /> Loading governed access</div>
           ) : programmes.length ? (
-            <div className="mt-4 grid gap-5">{programmes.map((entry) => <ProgrammeAccessCard key={entry.programme.id} entry={entry} selectedAudit={auditId === entry.programme.id} onAudit={(selected) => setAuditId(selected?.programme.id || null)} onOpen={openProgramme} busy={busyId === entry.programme.id} />)}</div>
+            <div className="mt-4 grid gap-5">{programmes.map((entry) => <ProgrammeAccessCard key={entry.programme.id} entry={entry} selectedAudit={auditId === entry.programme.id} onAudit={(selected) => setAuditId(selected?.programme.id || null)} onOpen={openProgramme} expanded={openId === entry.programme.id} onClose={() => setOpenId(null)} busy={busyId !== null} />)}</div>
           ) : (
             <div className={`${surface} mt-4 flex min-h-56 flex-col items-center justify-center p-8 text-center`}><HTGlyph name="document-locked" size={32} className="text-[var(--color-secondary)]" /><h3 className="mt-4 text-lg font-bold text-[var(--color-text-default)]">No partner programme access</h3><p className="mt-2 max-w-lg text-sm leading-6 text-[var(--color-text-muted)]">Your account has no active programme assignment. A HomeTruth operator must grant access to a verified account; administrator or homeowner status does not grant it automatically.</p></div>
           )}
