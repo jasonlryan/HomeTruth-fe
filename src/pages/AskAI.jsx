@@ -808,17 +808,17 @@ export default function AskAI() {
     try {
       const selected = localManualAskEnabled && readManualContext(user?.id);
       const homeId = propertyContext?.id || selected?.homeId;
-      const refersToWasher = /\b(?:washers?|washing machines?)\b/i.test(input);
       const manualScope = {
         homeId,
-        itemId: refersToWasher && String(homeId) === String(selected?.homeId) ? selected?.itemId : null
+        itemId: String(homeId) === String(selected?.homeId) ? selected?.itemId : null
       };
       const result = await askAIChat(
         input,
         currentSessionId,
         searchWeb,
         false,
-        propertyContext?.id || null
+        propertyContext?.id || null,
+        localManualAskEnabled ? manualScope : null
       );
       if (activeAnswerRef.current !== questionId) return;
 
@@ -1539,7 +1539,7 @@ export default function AskAI() {
                             onSave={() => toggleSaveQAPair(pair.id)}
                             isSaved={isQAPairSaved(pair)}
                             action={localManualAskEnabled && isManualAction(pair.answer.actions) &&
-                              <ManualAskAction key={pair.answer.id}
+                              <ManualAskAction key={pair.answer.id} userId={user?.id} messageId={pair.answer.chatHistoryId} question={pair.question.content}
                                 scope={pair.answer.manualScope ?? readManualContext(user?.id, pair.answer.chatHistoryId)} />}
                             isStreaming={streamingMessageId === pair.answer.id}
                             streamingText={streamingMessageId === pair.answer.id ? streamingText : ""}

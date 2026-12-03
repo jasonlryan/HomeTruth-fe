@@ -1,76 +1,87 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { checkManufacturerManual, getHomeItem, getPropertyRecords, registerManufacturerManual } from "../../api/api";
-import ManualAskAction from "./ManualAskAction";
-
-jest.mock("react-router-dom", () => ({
-  Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
-}), { virtual: true });
-
-jest.mock("../../api/api", () => ({
-  checkManufacturerManual: jest.fn(),
-  getHomeItem: jest.fn(),
-  getPropertyRecords: jest.fn(),
-  keepVaultManual: jest.fn(),
-  registerManufacturerManual: jest.fn(),
-}));
-
-const item = { id: 2, version: 4, record: { name: "Utility washer", identity: { brand: "Bosch", model: "WAN28201GB" } } };
-const link = {
-  brand: "Bosch", model: "WAN28201GB",
-  sourceUrl: "https://www.bosch-home.co.uk/en/product/WAN28201GB",
-  manualUrl: "https://media3.bsh-group.com/Documents/9001441974_A.pdf",
-};
-
-function renderAction() {
-  render(<ManualAskAction scope={{ homeId: 8, itemId: 2 }} />);
-}
-
-beforeEach(() => {
-  jest.resetAllMocks();
-  getHomeItem.mockResolvedValue(item);
-  getPropertyRecords.mockResolvedValue([{ property: { id: 8 }, relationship: { permissionLevel: "manage" } }]);
+import { fireEvent, render, screen } from '@testing-library/react';
+import { getPropertyRecords, resolveApplianceQuestion, registerManufacturerManual } from '../../api/api';
+import ManualAskAction from './ManualAskAction';
+jest.mock('react-router-dom',()=>({Link:({to,children,...props})=><a href={to} {...props}>{children}</a>}),{virtual:true});
+jest.mock('../../api/api',()=>({getPropertyRecords:jest.fn(),resolveApplianceQuestion:jest.fn(),registerManufacturerManual:jest.fn()}));
+const question='How do I clean the detergent drawer of my washing machine?';
+const result={status:'ready',question,itemId:2,itemVersion:1,name:'Utility washer',identity:{brand:'Bosch',model:'WAN28201GB'},source:{title:'Operating manual',manualUrl:'https://media3.bsh-group.com/Documents/9001441974_A.pdf',sourceUrl:'https://www.bosch-home.co.uk/en/product/WAN28201GB'},answer:{statements:[{heading:'Detergent drawer',quote:'1. Pull out the detergent drawer.\n2. Clean it with water.',page:34}],limitations:'Model-dependent alternatives are not inferred.'}};
+beforeEach(()=>{jest.resetAllMocks();getPropertyRecords.mockResolvedValue([{property:{id:8},relationship:{permissionLevel:'manage'}}]);resolveApplianceQuestion.mockResolvedValue(result);});
+test('automatically answers original appliance question without manufacturer/check/save controls',async()=>{
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}} />);
+ expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ expect(resolveApplianceQuestion).toHaveBeenCalledWith(8,{question,itemId:2});
+ expect(screen.queryByRole('button',{name:'Check Bosch for free'})).toBeNull();
+ expect(registerManufacturerManual).not.toHaveBeenCalled();
+});
+test('genuine item clarification preserves exact original question and continues without retyping',async()=>{
+ resolveApplianceQuestion.mockResolvedValueOnce({status:'choose_item',question,choices:[{id:2,name:'Utility washer',identity:{brand:'Bosch',model:'W100'}},{id:3,name:'Kitchen washer',identity:{brand:'Bosch',model:'W100'}}]});
+ render(<ManualAskAction question={question} scope={{homeId:8}} userId={7} messageId={20}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Utility washer · Bosch · W100'}));
+ expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,itemId:2});
+ expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:20'))).toEqual({homeId:8,itemId:2});
+});
+test('saving a reference remains a separate explicit decision after answer',async()=>{
+ resolveApplianceQuestion.mockResolvedValue({...result,saveReference:{manualUrl:result.source.manualUrl,itemVersion:1}});
+ registerManufacturerManual.mockResolvedValue({registered:true});
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}}/>);
+ const keep=await screen.findByRole('button',{name:'Keep manual reference with this appliance'});
+ expect(registerManufacturerManual).not.toHaveBeenCalled();fireEvent.click(keep);
+ expect(await screen.findByText('Manual reference saved. The PDF remains with the manufacturer.')).toBeVisible();
+ expect(registerManufacturerManual).toHaveBeenCalledWith(8,2,{confirmed:true,manualUrl:result.source.manualUrl,itemVersion:1});
+});
+test('private source citation opens existing Vault manual and needs no external action',async()=>{
+ resolveApplianceQuestion.mockResolvedValue({...result,source:{title:'Saved manual',documentId:4}});
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}}/>);
+ expect(await screen.findByRole('link',{name:'Open saved manual'})).toHaveAttribute('href','/documents?preview=4');
+ expect(registerManufacturerManual).not.toHaveBeenCalled();
+});
+test('source absence and unsupported answer stay honest',async()=>{
+ resolveApplianceQuestion.mockResolvedValue({status:'unsupported',question,notice:'No verified answer',answer:{statements:[],limitations:'No supporting section was found.'}});
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}}/>);
+ expect(await screen.findByText('No supporting section was found.')).toBeVisible();
+ expect(screen.queryByText(/From the operating instructions/)).toBeNull();
+});
+test('account/scope changes discard a late response and reauthorise',async()=>{
+ let finish;resolveApplianceQuestion.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+ const view=render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}} userId={7}/>);
+ await screen.findByRole('status');
+ await new Promise(resolve=>setTimeout(resolve,0));
+ resolveApplianceQuestion.mockResolvedValueOnce({status:'unsupported',answer:{statements:[],limitations:'New account has no verified answer.'}});
+ view.rerender(<ManualAskAction question={question} scope={{homeId:8,itemId:2}} userId={9}/>);
+ expect(await screen.findByText('New account has no verified answer.')).toBeVisible();finish(result);
+ expect(screen.queryByText(/1. Pull out the detergent drawer/)).toBeNull();
+ expect(resolveApplianceQuestion).toHaveBeenCalledTimes(2);
+});
+test('failed lookup retries the same original task without saving or retyping',async()=>{
+ resolveApplianceQuestion.mockRejectedValueOnce(Error('offline'));
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Try again'}));
+ expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,itemId:2});
+ expect(registerManufacturerManual).not.toHaveBeenCalled();
 });
 
-test("opens a Vault match before considering a manufacturer link", async () => {
-  getHomeItem.mockResolvedValue({ ...item, vaultManual: { documentId: 7 }, manufacturerManualLink: link });
-  renderAction();
-  expect(await screen.findByRole("link", { name: "Open Vault copy" })).toHaveAttribute("href", "/documents?preview=7");
-  expect(screen.queryByRole("button", { name: "Check Bosch for free" })).toBeNull();
-  expect(checkManufacturerManual).not.toHaveBeenCalled();
+test('enabled specialist fallback requires scoped explicit consent and retries the same request key',async()=>{
+ Object.defineProperty(global,'crypto',{configurable:true,value:{randomUUID:()=> '11111111-1111-4111-8111-111111111111'}});
+ resolveApplianceQuestion.mockResolvedValueOnce({...result,status:'needs_search_confirmation',answer:null});
+ resolveApplianceQuestion.mockRejectedValueOnce(Error('interrupted'));
+ resolveApplianceQuestion.mockResolvedValueOnce(result);
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}}/>);
+ const confirm=await screen.findByRole('button',{name:'Search official sources for Bosch WAN28201GB'});
+ expect(resolveApplianceQuestion).toHaveBeenCalledTimes(1);
+ fireEvent.click(confirm);
+ fireEvent.click(await screen.findByRole('button',{name:'Try again'}));
+ expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ const expected={question,itemId:2,searchConfirmation:{confirmed:true,itemVersion:1,requestKey:'11111111-1111-4111-8111-111111111111'}};
+ expect(resolveApplianceQuestion).toHaveBeenNthCalledWith(2,8,expected);
+ expect(resolveApplianceQuestion).toHaveBeenNthCalledWith(3,8,expected);
 });
 
-test("checks Bosch on request and registers the reviewed URL only on a separate click", async () => {
-  checkManufacturerManual.mockResolvedValue({ registered: false, link });
-  registerManufacturerManual.mockResolvedValue({ registered: true, link });
-  renderAction();
-  const check = await screen.findByRole("button", { name: "Check Bosch for free" });
-  expect(checkManufacturerManual).not.toHaveBeenCalled();
-
-  fireEvent.click(check);
-  expect(await screen.findByRole("link", { name: "Open manufacturer PDF" })).toHaveAttribute("href", link.manualUrl);
-  expect(screen.getByRole("link", { name: "Open Bosch model page" })).toHaveAttribute("href", link.sourceUrl);
-  expect(checkManufacturerManual).toHaveBeenCalledWith(8, 2);
-  expect(registerManufacturerManual).not.toHaveBeenCalled();
-
-  fireEvent.click(screen.getByRole("button", { name: "Register manual link" }));
-  expect(await screen.findByText("Manufacturer link saved with this appliance.")).toBeVisible();
-  expect(registerManufacturerManual).toHaveBeenCalledWith(8, 2, { confirmed: true, itemVersion: 4, manualUrl: link.manualUrl });
-  expect(screen.queryByRole("button", { name: "Register manual link" })).toBeNull();
-});
-
-test("reopens a registered manufacturer link through the item record without checking Bosch again", async () => {
-  getHomeItem.mockResolvedValue({ ...item, manufacturerManualLink: link });
-  renderAction();
-  expect(await screen.findByRole("link", { name: "Open manufacturer PDF" })).toHaveAttribute("href", link.manualUrl);
-  expect(screen.queryByRole("button", { name: "Check Bosch for free" })).toBeNull();
-  expect(checkManufacturerManual).not.toHaveBeenCalled();
-  expect(registerManufacturerManual).not.toHaveBeenCalled();
-});
-
-test("hides an untrusted or mismatched manufacturer result", async () => {
-  checkManufacturerManual.mockResolvedValue({ registered: false, link: { ...link, manualUrl: "https://example.com/manual.pdf" } });
-  renderAction();
-  fireEvent.click(await screen.findByRole("button", { name: "Check Bosch for free" }));
-  expect(await screen.findByText("I couldn’t find an official Bosch manual link for this exact model.")).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Open manufacturer PDF" })).toBeNull();
+test('server-resolved sole appliance persists scope for subsequent questions and history',async()=>{
+ render(<ManualAskAction question={question} scope={{homeId:8}} userId={7} messageId={30}/>);
+ expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
+ expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:selected'))).toEqual({homeId:8,itemId:2});
+ expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:30'))).toEqual({homeId:8,itemId:2});
+ expect(resolveApplianceQuestion).toHaveBeenCalledTimes(1);
 });
