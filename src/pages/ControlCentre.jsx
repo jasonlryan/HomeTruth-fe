@@ -219,6 +219,7 @@ export default function ControlCentre() {
         </div>
         {selected && <div className="ht-centre-row-actions">
           <Link className="ht-workspace-control" to={`/property-profile?propertyId=${encodeURIComponent(selectedId)}`}><HTGlyph name="home" size={18} /> Open home record</Link>
+          <Link className="ht-workspace-control" to={`/ask-ai?propertyId=${encodeURIComponent(selectedId)}`} state={{propertyId:selected.property.id, propertyLabel:homeLabel(selected)}}><HTGlyph name="assistant" size={18} /> Ask about this home</Link>
           {localManualAskEnabled && <Link className="ht-workspace-control" to={`/appliances?home=${encodeURIComponent(selectedId)}`}><HTGlyph name="appliance" size={18} /> Appliances</Link>}
         </div>}
       </header>
