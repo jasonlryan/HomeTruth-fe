@@ -52,7 +52,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
       if(active) {
         if(failure.response?.status===409)setSearchConfirmation(null);
         const changed=failure.response?.status===409 &&
-          failure.response?.data?.message==='The appliance conversation changed. Reload it before continuing.';
+          failure.response?.data?.code==='APPLIANCE_CONVERSATION_CONFLICT';
         setReloadRequired(changed);
         setError(changed ? failure.response.data.message : "I couldn’t verify an answer from the appliance’s evidence. Your records have not been changed.");
       }

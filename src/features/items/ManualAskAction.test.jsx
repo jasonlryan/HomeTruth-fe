@@ -98,8 +98,15 @@ test('replayed action scope retains clarified item without browser storage',asyn
 });
 
 test('conflicting stale conversation offers reload instead of retrying its obsolete selection',async()=>{
- resolveApplianceQuestion.mockRejectedValue({response:{status:409,data:{message:'The appliance conversation changed. Reload it before continuing.'}}});
+ resolveApplianceQuestion.mockRejectedValue({response:{status:409,data:{code:'APPLIANCE_CONVERSATION_CONFLICT',message:'Another tab selected a different appliance. Refresh to continue.'}}});
  render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}} messageId={20}/>);
  expect(await screen.findByRole('button',{name:'Reload conversation'})).toBeVisible();
  expect(screen.queryByRole('button',{name:'Try again'})).toBeNull();
+});
+
+test('other evidence conflicts retain retry behavior',async()=>{
+ resolveApplianceQuestion.mockRejectedValue({response:{status:409,data:{message:'The appliance conversation changed. Reload it before continuing.',code:'SOURCE_CHANGED'}}});
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}} messageId={20}/>);
+ expect(await screen.findByRole('button',{name:'Try again'})).toBeVisible();
+ expect(screen.queryByRole('button',{name:'Reload conversation'})).toBeNull();
 });
