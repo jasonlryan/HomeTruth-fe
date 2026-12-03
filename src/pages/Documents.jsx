@@ -226,6 +226,9 @@ export default function Documents() {
     setSuccessMessage(null);
     setProcessingMessage("Reviewing your document…");
     const succeeded = [];
+    const unavailableForSearch = [];
+    const incompleteSearch = [];
+    const failureDetails = [];
     for (const file of validFiles) {
       if (!current()) return;
       try {
@@ -240,19 +243,28 @@ export default function Documents() {
         if (response?.success === true && result?.status === "success" && saved &&
             (!hasSourceProperty || Number(saved.property_link?.propertyId) === sourcePropertyId)) {
           succeeded.push(file.name);
+          if (saved.search_index_available === false) unavailableForSearch.push(file.name);
+          else if (saved.search_index_complete === false) incompleteSearch.push(file.name);
         } else {
           failures.push(file.name);
+          if (result?.error) failureDetails.push(`${file.name}: ${result.error}`);
         }
-      } catch {
+      } catch (error) {
         if (!current()) return;
         failures.push(file.name);
+        const result = error?.response?.data?.data?.results?.find(result => result.filename === file.name);
+        if (result?.error) failureDetails.push(`${file.name}: ${result.error}`);
       }
     }
     if (!current()) return;
     if (succeeded.length) await fetchDocuments();
     if (!current()) return;
-    setSuccessMessage(succeeded.length ? `Successfully uploaded ${succeeded.length} file(s): ${succeeded.join(", ")}` : null);
-    setError(failures.length ? `Could not upload: ${failures.join(", ")}. Check the files and try again.` : null);
+    const searchNotes = [
+      unavailableForSearch.length ? `Search is currently unavailable for: ${unavailableForSearch.join(", ")}.` : "",
+      incompleteSearch.length ? `Search is available for only part of: ${incompleteSearch.join(", ")}.` : "",
+    ].filter(Boolean).join(" ");
+    setSuccessMessage(succeeded.length ? `Successfully uploaded ${succeeded.length} file(s): ${succeeded.join(", ")}${searchNotes ? `. ${searchNotes}` : ""}` : null);
+    setError(failures.length ? `Could not upload: ${failures.join(", ")}.${failureDetails.length ? ` ${failureDetails.join(" ")}` : ""}` : null);
     setUploadedFiles([]);
     setLoading(false);
     setProcessingMessage(null);

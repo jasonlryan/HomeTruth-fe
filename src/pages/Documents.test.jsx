@@ -212,3 +212,31 @@ test("stops a pending batch when the selected home changes", async () => {
   expect(uploadDocument).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(/Successfully uploaded/)).not.toBeInTheDocument();
 });
+
+test("distinguishes saved files from unavailable or incomplete search indexing", async () => {
+  mockParams = new URLSearchParams();
+  const unavailable = uploaded("unindexed.pdf");
+  unavailable.data.documents[0].search_index_available = false;
+  const partial = uploaded("partial.pdf");
+  partial.data.documents[0].search_index_available = true;
+  partial.data.documents[0].search_index_complete = false;
+  uploadDocument.mockResolvedValueOnce(unavailable).mockResolvedValueOnce(partial);
+  const { container } = render(<Documents />);
+  await screen.findByText("first-page.pdf");
+  choose(container, [file("unindexed.pdf"), file("partial.pdf")]);
+  await screen.findByText(/Successfully uploaded 2 file/);
+  expect(screen.getByText(/Search is currently unavailable for: unindexed.pdf/)).toBeInTheDocument();
+  expect(screen.getByText(/Search is available for only part of: partial.pdf/)).toBeInTheDocument();
+});
+
+test("preserves an uncertain server outcome instead of suggesting another upload", async () => {
+  mockParams = new URLSearchParams();
+  uploadDocument.mockRejectedValue({ response: { status: 422, data: { success: false, data: {
+    results: [{ filename: "roof.pdf", status: "error", error: "Upload outcome could not be confirmed. Refresh your documents before retrying." }],
+  } } } });
+  const { container } = render(<Documents />);
+  await screen.findByText("first-page.pdf");
+  choose(container, [file()]);
+  await screen.findByText(/Refresh your documents before retrying/);
+  expect(uploadDocument).toHaveBeenCalledTimes(1);
+});
