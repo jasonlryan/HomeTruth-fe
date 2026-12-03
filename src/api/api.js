@@ -971,3 +971,5 @@ export async function quoteRequest(propertyId, taskId, action = 'read', body = {
   const response = action === 'read' ? await api.get(path) : action === 'save' ? await api.put(path, body) : await api.post(`${path}/${action}`, body);
   return response.data.data;
 }
+
+export const appendItemVisit = async (homeId, itemId, payload) => (await api.post(`${itemPath(homeId)}/${itemId}/visits`, payload)).data.data;

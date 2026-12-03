@@ -26,3 +26,9 @@ export function groupPropertyTasks(tasks, propertyId, today = localDate()) {
     ))),
   };
 }
+
+export function serviceVisitPath(task, propertyId) {
+  if (task.taskType !== "service_due" || task.sourceModel !== "HomeItem" ||
+      String(task.propertyId) !== String(propertyId) || !/^[1-9]\d*$/.test(task.sourceId)) return null;
+  return `/appliances?home=${encodeURIComponent(propertyId)}&item=${encodeURIComponent(task.sourceId)}`;
+}

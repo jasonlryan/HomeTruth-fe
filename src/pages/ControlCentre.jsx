@@ -7,7 +7,7 @@ import HTGlyph from "../components/HTGlyph";
 import { useAuth } from "../context/AuthContext";
 import PageTitle from "../components/PageTitle";
 import { Button, Field, Panel, Status } from "../components/homepage/HomeTruth";
-import { groupPropertyTasks } from "../utils/controlCentreTasks";
+import { groupPropertyTasks, serviceVisitPath } from "../utils/controlCentreTasks";
 import "../components/workspace.css";
 import "./control-centre.css";
 
@@ -24,6 +24,8 @@ function TaskList({ tasks, empty, profilePath, propertyId, canContribute, userId
   return (
     <ul className="ht-centre-list">
       {tasks.map(({ task, date, overdue }) => {
+        const visitPath = serviceVisitPath(task, propertyId);
+        const savedDate = task.sourceType === "manual" || Boolean(visitPath);
         const documentId = task.sourceType === "property_document" && task.metadata?.documentId;
         const canOpenPassage = task.hasSurveyPassage && userId != null && String(task.assignedUserId) === String(userId);
         const canComplete = task.sourceType === "manual" && (canContribute || (userId != null && String(task.assignedUserId) === String(userId)));
@@ -32,8 +34,8 @@ function TaskList({ tasks, empty, profilePath, propertyId, canContribute, userId
             <h3>{task.title}</h3>
             {date && (
               <p className="ht-centre-date">
-                <Status tone={overdue ? "review" : "neutral"} appearance="pill">{overdue ? "Overdue" : task.sourceType === "manual" ? "Saved due date" : "Date to check"}</Status>
-                {overdue && task.sourceType !== "manual" && <span className="ht-workspace-muted">Date to check</span>}
+                <Status tone={overdue ? "review" : "neutral"} appearance="pill">{overdue ? "Overdue" : savedDate ? "Saved due date" : "Date to check"}</Status>
+                {overdue && !savedDate && <span className="ht-workspace-muted">Date to check</span>}
                 <time dateTime={date}>{dateFormat.format(new Date(date))}</time>
               </p>
             )}
@@ -47,6 +49,8 @@ function TaskList({ tasks, empty, profilePath, propertyId, canContribute, userId
                 <Link className="ht-workspace-link" to={`/documents?preview=${encodeURIComponent(documentId)}`} state={{ sourcePropertyId: propertyId, fromControlCentre: true }}>
                   Open document in Vault
                 </Link>
+              ) : localManualAskEnabled && visitPath ? (
+                <Link className="ht-workspace-link" to={visitPath}>Open service history</Link>
               ) : task.sourceType !== "manual" && (
                 <Link className="ht-workspace-link" to={profilePath + "#property-next-actions"}>Review in home record</Link>
               )}

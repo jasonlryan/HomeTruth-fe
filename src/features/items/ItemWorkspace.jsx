@@ -8,6 +8,7 @@ import CodeScanner from './CodeScanner';
 import ManufacturerManualLink from './ManufacturerManualLink';
 import IdentificationCandidates from './IdentificationCandidates';
 import RecordPreview from './RecordPreview';
+import ServiceVisits from './ServiceVisits';
 import { itemDraftKey, readItemDraft, saveItemDraft, clearItemDraft } from './itemDraft';
 const message = e => e.response?.data?.message || 'This could not be completed. Your saved record has not been changed.';
 const blank = () => ({
@@ -352,7 +353,7 @@ export default function ItemWorkspace({
     {notice && <p role="status" className="journey-status">{notice}</p>}
     {error && <div role="alert" className="journey-status"><p>{error}</p>{mode === 'list' && <button className="journey-link" onClick={() => setReload(n => n + 1)}>Reload records</button>}</div>}
     {loading && <p role="status">Loading your equipment…</p>}
-    {resume && !loading && mode === 'list' && <div className="journey-status"><p>You have unfinished item details in this tab.</p><div className="journey-actions"><button className="journey-link" onClick={() => {
+    {resume && !loading && mode === 'list' && <div className="journey-status"><p>You have unfinished item details in this tab.</p>{resume.mode === 'edit' && resume.editSection === 'history' && <div><p>The history editor has changed. Your unfinished entries are kept below for reference. Use Record a visit to add new work without replacing saved history, then discard this older draft when you have recovered what you need.</p><details><summary>Review unfinished history entries</summary>{(resume.draft?.history || []).map((entry, index) => <p key={index}>{entry.date || 'Date unknown'} · {entry.type} · {entry.description}{entry.provider ? ` · Provider: ${entry.provider}` : ''}{entry.cost ? ` · Cost: ${entry.cost.currency} ${entry.cost.amount} · ${entry.cost.date} · ${entry.cost.source}` : ''}{entry.nextDate ? ` · Next date: ${entry.nextDate}` : ''}</p>)}</details></div>}<div className="journey-actions"><button className="journey-link" disabled={resume.mode === 'edit' && resume.editSection === 'history'} onClick={() => {
           if (resume.mode === 'edit' && resume.version !== item?.version) {
             setError('The saved record changed. Start a new edit so newer details are preserved.');
             return;
@@ -420,32 +421,12 @@ export default function ItemWorkspace({
       {mode === 'edit' && editSection === 'purchase' && <><Field label="Purchase date" type="date" value={draft.purchase?.date} onChange={v => setNested('purchase', 'date', v)} /><Field label="Retailer or supplier" value={draft.purchase?.retailer} onChange={v => setNested('purchase', 'retailer', v)} /><Money title="Purchase price" value={draft.purchase?.price} onChange={v => setNested('purchase', 'price', v)} /></>}
       {mode === 'edit' && editSection === 'warranty' && <><p>Record the terms you have. A receipt alone does not establish cover.</p>{[['provider', 'Warranty provider', 180], ['claimRoute', 'How to enquire or claim', 1000], ['terms', 'Terms or limits', 4000], ['source', 'Source for these terms', 2000]].map(([key, label, max]) => <Field key={key} label={label} maxLength={max} value={draft.warranty?.[key]} onChange={v => setNested('warranty', key, v)} />)}{[['startDate', 'Warranty start date'], ['endDate', 'Warranty end date']].map(([key, label]) => <Field key={key} label={label} type="date" value={draft.warranty?.[key]} onChange={v => setNested('warranty', key, v)} />)}</>}
       {mode === 'edit' && editSection === 'values' && <><Money title="Estimated current value" value={draft.values?.current} onChange={v => setNested('values', 'current', v)} /><Money title="Replacement cost estimate" value={draft.values?.replacement} onChange={v => setNested('values', 'replacement', v)} /><p className="journey-note">These are your supplied estimates, with their sources. No automatic valuation is calculated.</p></>}
-      {mode === 'edit' && editSection === 'history' && <>{(draft.history || []).map((event, i) => <fieldset className="journey-panel item-intake" key={i}><legend>Event {i + 1}</legend><Field label={`Event ${i + 1} date`} type="date" value={event.date} required onChange={v => set('history', draft.history.map((e, n) => n === i ? {
-              ...e,
-              date: v
-            } : e))} /><label className="item-field">Event type<select value={event.type} onChange={e => set('history', draft.history.map((v, n) => n === i ? {
-                ...v,
-                type: e.target.value
-              } : v))}>{['installation', 'service', 'repair', 'care'].map(t => <option key={t}>{t}</option>)}</select></label>{[['description', 'What happened', 2000], ['provider', 'Provider', 180]].map(([key, label, max]) => <Field key={key} label={`Event ${i + 1} ${label}`} maxLength={max} value={event[key]} required={key === 'description'} onChange={v => set('history', draft.history.map((e, n) => n === i ? {
-              ...e,
-              [key]: v
-            } : e))} />)}<Money title={`Event ${i + 1} cost`} value={event.cost} onChange={v => set('history', draft.history.map((e, n) => n === i ? {
-              ...e,
-              cost: v
-            } : e))} /><Field label={`Event ${i + 1} next date (only if confirmed)`} type="date" value={event.nextDate} onChange={v => set('history', draft.history.map((e, n) => n === i ? {
-              ...e,
-              nextDate: v
-            } : e))} /><button type="button" className="journey-link" onClick={() => set('history', draft.history.filter((_, n) => n !== i))}>Remove event {i + 1}</button></fieldset>)}<button type="button" className="journey-link" onClick={() => set('history', [...(draft.history || []), {
-            date: today(),
-            type: 'service',
-            description: ''
-          }])}>Add a service or repair event</button></>}
       <div className="journey-actions"><button className="journey-button" type="submit">{mode === 'confirm' ? 'Confirm and save item' : 'Save changes'}</button><button type="button" className="journey-link" onClick={() => setMode(item ? 'list' : 'identify')}>Cancel</button></div>
     </form>}
     {item && mode === 'list' && <>
       <div className="journey-actions"><button className="journey-link" onClick={() => setParams({ home: String(homeId) })}>← All equipment</button>{canManage && <button className="journey-link" onClick={() => edit('identity')}>Edit item details</button>}</div>
       <div className="journey-panel item-intake"><h2>Item details</h2><p>{[record.identity.brand, record.identity.model, record.room].filter(Boolean).join(' · ') || 'Exact identity not recorded yet'}</p>{record.identity.serial && <p>Serial number: {record.identity.serial}</p>}<p className="journey-note">Identity source: {record.identity.source || 'User supplied; no source recorded'}. You confirmed the saved details.</p></div>
-      <div className="journey-grid">{[['purchase', 'Purchase', record.purchase?.retailer || 'No retailer recorded'], ['warranty', 'Warranty', record.warranty?.endDate ? `Recorded end date: ${record.warranty.endDate}${record.warranty.endDate < today() ? ' — date has passed' : ''}` : 'Terms and expiry unknown'], ['values', 'Costs and value', 'Keep purchase price and later estimates separate.'], ['history', 'Service and repair history', `${record.history?.length || 0} recorded events`]].map(([key, title, description]) => <article className="journey-panel" key={key}><h2>{title}</h2><p>{description}</p>{key === 'purchase' && record.purchase?.date && <p>Purchased: {record.purchase.date}</p>}{key === 'warranty' && <>{record.warranty?.provider && <p>{record.warranty.provider}</p>}{record.warranty?.terms && <p>{record.warranty.terms}</p>}{record.warranty?.claimRoute && <p>Enquiries: {record.warranty.claimRoute}</p>}</>}{(key === 'purchase' ? [['Purchase price', record.purchase?.price]] : key === 'values' ? [['Estimated current value', record.values?.current], ['Replacement cost estimate', record.values?.replacement]] : []).map(([label, v]) => <p key={label}>{label}: {v ? `${v.currency} ${v.amount} · ${v.date} · ${v.source}` : 'Unknown'}</p>)}{key === 'history' && [...(record.history || [])].sort((a, b) => b.date.localeCompare(a.date)).map((e, i) => <p key={i}>{e.date} · {e.type}: {e.description}{e.provider ? ` · ${e.provider}` : ''}{e.cost ? ` · ${e.cost.currency} ${e.cost.amount}` : ''}{e.nextDate ? ` · Next confirmed date: ${e.nextDate}` : ''}</p>)}{canManage && <button className="journey-link" onClick={() => edit(key)}>Update {title.toLowerCase()}</button>}</article>)}</div>
+      <ServiceVisits key={`${homeId}:${item.id}:${owner}`} item={item} homeId={homeId} canManage={canManage} onSaved={() => setReload(n => n + 1)} /><div className="journey-grid">{[['purchase', 'Purchase', record.purchase?.retailer || 'No retailer recorded'], ['warranty', 'Warranty', record.warranty?.endDate ? `Recorded end date: ${record.warranty.endDate}${record.warranty.endDate < today() ? ' — date has passed' : ''}` : 'Terms and expiry unknown'], ['values', 'Costs and value', 'Keep purchase price and later estimates separate.']].map(([key, title, description]) => <article className="journey-panel" key={key}><h2>{title}</h2><p>{description}</p>{key === 'purchase' && record.purchase?.date && <p>Purchased: {record.purchase.date}</p>}{key === 'warranty' && <>{record.warranty?.provider && <p>{record.warranty.provider}</p>}{record.warranty?.terms && <p>{record.warranty.terms}</p>}{record.warranty?.claimRoute && <p>Enquiries: {record.warranty.claimRoute}</p>}</>}{(key === 'purchase' ? [['Purchase price', record.purchase?.price]] : key === 'values' ? [['Estimated current value', record.values?.current], ['Replacement cost estimate', record.values?.replacement]] : []).map(([label, v]) => <p key={label}>{label}: {v ? `${v.currency} ${v.amount} · ${v.date} · ${v.source}` : 'Unknown'}</p>)}{canManage && <button className="journey-link" onClick={() => edit(key)}>Update {title.toLowerCase()}</button>}</article>)}</div>
       <section className="journey-panel" id="item-manuals"><h2>Manuals and related records</h2>{savedManual ? <p role="status">The manual for {record.identity.brand} {record.identity.model} is already saved with this appliance. Edition: {savedManual.edition || "unknown"}. Latest edition unverified.</p> : <p>Keep the confirmed manufacturer manual with this appliance.</p>}
       {vaultManual && !savedManual && (
         <article className="journey-task" aria-labelledby="vault-manual-heading">
@@ -511,7 +492,7 @@ export default function ItemWorkspace({
               await deleteItemAnswer(homeId, item.id, saved.id);
               if (current()) setSavedAnswers(rows => rows.filter(r => r.id !== saved.id));
             })}>Remove saved answer</button></article>)}</section>
-      {canManage && <details className="item-intake"><summary>Archive this item</summary><p>The record will leave this home’s active inventory. Original documents are kept.</p><button className="journey-link" onClick={() => run(async current => {
+      {canManage && <details className="item-intake"><summary>Archive this item</summary><p>The record will leave this home’s active inventory and its open next-service reminder will be marked no longer relevant. Original documents and visit history are kept.</p><button className="journey-link" onClick={() => run(async current => {
             await updateHomeItem(homeId, item.id, {
               version: item.version,
               archived: true
