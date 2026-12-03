@@ -977,3 +977,13 @@ export async function quoteRequest(propertyId, taskId, action = 'read', body = {
 export const appendItemVisit = async (homeId, itemId, payload) => (await api.post(`${itemPath(homeId)}/${itemId}/visits`, payload)).data.data;
 
 export const resolveApplianceQuestion = async (homeId, payload) => (await api.post(`${itemPath(homeId)}/assistance`, payload, {timeout:60000})).data.data;
+
+export const getSurveyFindings = async (scope = {}) => {
+  const res = await api.get("/api/user-documents/survey-findings", { params: scope });
+  return res.data?.data;
+};
+
+export const resumeSurveyQuestion = async (question, chatHistoryId, scope) => {
+  const res = await api.post("/api/ai_chat/chat", { userMessage:question, surveyContext:{...scope,chatHistoryId} });
+  return res.data?.data?.surveyResult;
+};

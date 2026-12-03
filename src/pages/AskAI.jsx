@@ -1,3 +1,4 @@
+import SurveyAskAction, { surveyAction } from "../features/surveys/SurveyAskAction";
 import GuestClaimRecovery from "../components/GuestClaimRecovery";
 import { useAuth } from "../context/AuthContext";
 import ManualAskAction from "../features/items/ManualAskAction";
@@ -787,6 +788,8 @@ export default function AskAI() {
         content: fullResponse,
         actions,
         manualScope,
+        surveyResult: result.surveyResult,
+        surveyOwnerId: user?.id,
         time,
         chatHistoryId: chatHistoryId, // Store the backend chat_history_id for saving
       };
@@ -1474,7 +1477,7 @@ export default function AskAI() {
                             messageId={pair.answer.id}
                             onSave={() => toggleSaveQAPair(pair.id)}
                             isSaved={isQAPairSaved(pair)}
-                            action={localManualAskEnabled && isManualAction(pair.answer.actions) &&
+                            action={surveyAction(pair.answer.actions) ? <SurveyAskAction key={`${user?.id}:${pair.answer.id}`} userId={user?.id} messageId={pair.answer.chatHistoryId} action={surveyAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} question={pair.question.content} initialResult={pair.answer.surveyOwnerId === user?.id ? pair.answer.surveyResult : null} /> : localManualAskEnabled && isManualAction(pair.answer.actions) &&
                               <ManualAskAction key={pair.answer.id} userId={user?.id} messageId={pair.answer.chatHistoryId} question={pair.question.content}
                                 scope={manualScopeFor(pair.answer.actions, pair.answer.manualScope ?? readManualContext(user?.id, pair.answer.chatHistoryId))} />}
                             isStreaming={streamingMessageId === pair.answer.id}
