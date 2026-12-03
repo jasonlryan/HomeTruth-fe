@@ -65,6 +65,8 @@ export default function GuestChat() {
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [savedMessageIds, setSavedMessageIds] = useState(new Set());
   const [conversationId, setConversationId] = useState(null);
+  const [guestSessionId, setGuestSessionId] = useState(() => { try { return sessionStorage.getItem("guest_chat_session_id"); } catch { return null; } });
+  const accountHref = path => `${path}?${new URLSearchParams({redirect: "/ask-ai", ...(guestSessionId ? {guest_session_id: guestSessionId} : {})})}`;
 
   const suggestions = [
     "What is leasehold?",
@@ -111,7 +113,15 @@ export default function GuestChat() {
         }
       } else {
         // Use anonymous AI API for guests
-        resp = await askAnonymousAI(q);
+        const result = await askAnonymousAI(q, guestSessionId);
+        resp = result.reply;
+        if (result.session_id) {
+          setGuestSessionId(result.session_id);
+          try {
+            sessionStorage.setItem("guest_chat_session_id", result.session_id);
+            sessionStorage.setItem("guest_session_id_redirect", result.session_id);
+          } catch {}
+        }
       }
       
       // Add AI response to chat history
@@ -121,6 +131,16 @@ export default function GuestChat() {
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }]);
     } catch (err) {
+      if (err?.response?.data?.sessionExpired) {
+        setGuestSessionId(null);
+        try {
+          sessionStorage.removeItem("guest_chat_session_id");
+          sessionStorage.removeItem("guest_session_id_redirect");
+        } catch {}
+        setQuestion(q);
+        setChatHistory(prev => [...prev.slice(0, -1), {type: 'ai', content: "Your previous guest session has ended. Your question is ready to send in a new session."}]);
+        return;
+      }
       console.error("AI Error:", err);
       setChatHistory(prev => [...prev, { 
         type: 'ai', 
@@ -141,6 +161,11 @@ export default function GuestChat() {
     setChatHistory([]);
     setQuestion("");
     setConversationId(null);
+    setGuestSessionId(null);
+    try {
+      sessionStorage.removeItem("guest_chat_session_id");
+      sessionStorage.removeItem("guest_session_id_redirect");
+    } catch {}
     setSavedMessageIds(new Set());
   };
 
@@ -340,7 +365,7 @@ export default function GuestChat() {
           <p className="text-gray-600 mb-4">Want to save your conversations and get more features?</p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <button
-              onClick={() => navigate("/register")}
+              onClick={() => navigate(accountHref("/register"))}
               className="bg-ht-cyan hover:bg-ht-cyan-light text-white px-6 py-3 rounded-lg font-medium transition"
             >
               Sign Up for Free
@@ -380,7 +405,7 @@ export default function GuestChat() {
               
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
-                  onClick={() => navigate("/register")}
+                  onClick={() => navigate(accountHref("/register"))}
                   className="bg-ht-cyan hover:bg-ht-cyan-light text-white px-6 py-3 rounded-lg font-medium transition flex-1"
                 >
                   Register Now
@@ -398,7 +423,7 @@ export default function GuestChat() {
                 <button
                   onClick={() => {
                     setShowRegisterModal(false);
-                    navigate("/login");
+                    navigate(accountHref("/login"));
                   }}
                   className="text-ht-cyan hover:text-ht-cyan-light ml-1"
                 >

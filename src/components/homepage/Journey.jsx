@@ -146,7 +146,7 @@ export function HomeRecordHandoff({ headingRef, accountLinks, onClose, onAccount
   );
 }
 
-export default function Journey({ assetBase, ask, getAccountLinks, onAccountChoice, onAccountHandoff, loginHref, loginHrefWithAnswer, loginLabel, manualPreviewHref, homeHref = "/", Composer = QuestionComposer, RecordLink }) {
+export default function Journey({ assetBase, ask, getAccountLinks, onAccountChoice, onAccountHandoff, loginHref, loginHrefWithAnswer, loginLabel, continueQuestionHref, manualPreviewHref, homeHref = "/", Composer = QuestionComposer, RecordLink }) {
   const [route, setRoute] = useState(routes[0]);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -232,6 +232,7 @@ export default function Journey({ assetBase, ask, getAccountLinks, onAccountChoi
   const showRecord = phase === "complete" || phase === "limited";
   const recordAction = showRecord && (
     <div className="ht-journey-actions">
+      {continueQuestionHref && <Link className="ht-button" data-variant="cyan" to={continueQuestionHref}>Continue this question</Link>}
       {answerOffersManual && manualPreviewHref && (
         <Link className="ht-button" data-variant="cyan" to={manualPreviewHref} onClick={onAccountHandoff}>Find my manual</Link>
       )}

@@ -1,3 +1,4 @@
+import { clearGuestConversation } from "../utils/guestConversation";
 import { clearItemDrafts } from '../features/items/itemDraft';
 import { createContext, useContext, useEffect, useState } from "react";
 import { clearHomeRecordHandoff } from "../utils/homeRecordEntry";
@@ -34,6 +35,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = (token, userData = null) => {
+    const previousUserId = user?.id ?? localStorage.getItem("userId");
+    if (previousUserId && String(previousUserId) !== String(userData?.id)) {
+      clearHomeRecordHandoff();
+      clearGuestConversation();
+      clearItemDrafts();
+    }
     localStorage.setItem(TOKEN_KEY, token);
     const userRole = localStorage.getItem("user_role") || userData?.role;
     setUser({ 
@@ -52,6 +59,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     clearHomeRecordHandoff();
+    clearGuestConversation();
     clearItemDrafts();
     // Clear all authentication related data
     localStorage.removeItem(TOKEN_KEY);
