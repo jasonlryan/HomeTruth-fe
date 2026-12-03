@@ -102,11 +102,7 @@ export default function Dashboard() {
   const handleSearch = () => {
     if (!query.trim()) return;
 
-    // Store the query in localStorage to pass it to Ask HomeTruth page
-    localStorage.setItem("dashboard_query", query);
-
-    // Navigate to Ask HomeTruth page
-    navigate("/ask-ai");
+    navigate("/ask-ai", { state: { question: query, questionOwnerId: user?.id } });
   };
 
   const handleNextBatch = () => {

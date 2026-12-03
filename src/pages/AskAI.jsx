@@ -1,3 +1,4 @@
+import { readQuestionHandoff } from "../utils/questionHandoff";
 import HomeAskAction, { homeAction } from '../components/HomeAskAction';
 import SurveyAskAction, { surveyAction } from "../features/surveys/SurveyAskAction";
 import GuestClaimRecovery from "../components/GuestClaimRecovery";
@@ -61,7 +62,7 @@ function PropertyContextNotice({ context, onClear }) {
         onClick={onClear}
         className="rounded-md px-2 py-1 text-xs font-medium text-ht-cyan hover:bg-white"
       >
-        Clear
+        Clear and start new chat
       </button>
     </div>
   );
@@ -173,7 +174,7 @@ export default function AskAI() {
   const [propertyContext, setPropertyContext] = useState(() =>
     getPropertyContextFromLocation(location)
   );
-  const [input, setInput] = useState(() => typeof location.state?.question === "string" ? location.state.question.slice(0, 4000) : "");
+  const [input, setInput] = useState(() => readQuestionHandoff(location.state, user?.id));
   const [messages, setMessages] = useState([]);
   const [saveError, setSaveError] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(null);
@@ -514,12 +515,8 @@ export default function AskAI() {
     // Hydrate saved icon state from persisted notes
     hydrateSavedNoteResponseKeys();
 
-    // Check if there's a query from Dashboard
-    const dashboardQuery = localStorage.getItem("dashboard_query");
-    if (dashboardQuery && typeof location.state?.question !== "string") {
-      setInput(dashboardQuery);
-    }
-    localStorage.removeItem("dashboard_query"); // Consume obsolete dashboard handoff too.
+    // Remove the historical unscoped handoff without reading another account’s text.
+    localStorage.removeItem("dashboard_query");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -1039,10 +1036,10 @@ export default function AskAI() {
     }
   };
 
-  const handleNewSession = () => {
+  const handleNewSession = (options = {}) => {
     resetAnswerDelivery();
     setMessages([]);
-    setInput("");
+    if (!options.preserveInput) setInput("");
     setSaveError(null);
     setSaveSuccess(null);
     setCurrentSessionId(null);
@@ -1315,7 +1312,7 @@ export default function AskAI() {
                 <div className="rounded-2xl border border-gray-200 bg-white p-3 flex flex-col gap-3 shadow-sm">
                   <PropertyContextNotice
                     context={propertyContext}
-                    onClear={clearPropertyContext}
+                    onClear={() => handleNewSession({ preserveInput: true })}
                   />
                   <div className="relative w-full">
                     <input
@@ -1513,7 +1510,7 @@ export default function AskAI() {
                 <div className="rounded-3xl border border-gray-200 bg-white p-3 flex flex-col gap-3 shadow-sm">
                   <PropertyContextNotice
                     context={propertyContext}
-                    onClear={clearPropertyContext}
+                    onClear={() => handleNewSession({ preserveInput: true })}
                   />
                   <div className="relative w-full">
                     <input

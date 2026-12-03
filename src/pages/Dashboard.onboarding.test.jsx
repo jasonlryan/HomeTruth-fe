@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import AuthenticatedLayout from '../layout/AuthenticatedLayout';
 import { getAllSavedItems, getUserDocuments, recordPilotDailyActivity } from '../api/api';
@@ -18,14 +18,19 @@ beforeEach(() => {
  getUserDocuments.mockResolvedValue({ data: { documents: [] } });
  recordPilotDailyActivity.mockResolvedValue({});
 });
+function ContinuedQuestion() {
+ const {state}=useLocation();
+ const {readQuestionHandoff}=require('../utils/questionHandoff');
+ return <h1>Question continued: {readQuestionHandoff(state,7)}</h1>;
+}
 test('ordinary account can ask from legacy dashboard despite stale onboarding flags', async () => {
- render(<MemoryRouter initialEntries={['/dashboard']}><Routes><Route element={<AuthenticatedLayout />}><Route path="dashboard" element={<Dashboard />} /><Route path="ask-ai" element={<h1>Question continued</h1>} /></Route><Route path="welcome" element={<h1>Unexpected onboarding</h1>} /></Routes></MemoryRouter>);
+ render(<MemoryRouter initialEntries={['/dashboard']}><Routes><Route element={<AuthenticatedLayout />}><Route path="dashboard" element={<Dashboard />} /><Route path="ask-ai" element={<ContinuedQuestion />} /></Route><Route path="welcome" element={<h1>Unexpected onboarding</h1>} /></Routes></MemoryRouter>);
  expect(screen.getByRole('navigation', {name:'Home navigation'})).toBeVisible();
  const input = screen.getByRole('textbox');
  fireEvent.change(input, { target: { value: 'What did my survey flag?' } });
  fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
- expect(await screen.findByText('Question continued')).toBeVisible();
- expect(localStorage.getItem('dashboard_query')).toBe('What did my survey flag?');
+ expect(await screen.findByText('Question continued: What did my survey flag?')).toBeVisible();
+ expect(localStorage.getItem('dashboard_query')).toBeNull();
  expect(localStorage.getItem('quiz_completed')).toBeNull();
 });
 test.each(['/control-centre', '/documents', '/welcome'])('navigation remains accessible on %s with stale flags', path => {
