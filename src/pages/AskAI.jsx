@@ -1040,6 +1040,7 @@ export default function AskAI() {
     resetAnswerDelivery();
     setMessages([]);
     if (!options.preserveInput) setInput("");
+    else rememberManualContext(user?.id, null);
     setSaveError(null);
     setSaveSuccess(null);
     setCurrentSessionId(null);
