@@ -1,0 +1,6 @@
+[
+  {"name":"sponsor","label":"Partner Sponsor","email":"sponsor.evidence.demo@example.invalid","description":"Review programme value through permitted aggregate evidence."},
+  {"name":"programme_manager","label":"Partner Programme Manager","email":"programme_manager.evidence.demo@example.invalid","description":"Review participation and activity in the assigned programme."},
+  {"name":"analyst","label":"Partner Analyst","email":"analyst.evidence.demo@example.invalid","description":"Explore permitted aggregate measures and download review packs."},
+  {"name":"privacy_auditor","label":"Partner Privacy Auditor","email":"privacy_auditor.evidence.demo@example.invalid","description":"Inspect metric definitions; participant totals and exports remain restricted."}
+]

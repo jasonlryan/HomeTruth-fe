@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { Button, Field } from "../components/homepage/HomeTruth";
 import AccountPage, { AccountPasswordField } from "../components/homepage/AccountPage";
 import { controlCentreEnabled, isLocalDemoOrigin } from "../utils/localDemo";
+import partnerAccounts from "../utils/localPartnerAccounts.json";
 import { demoReturnTo, localMayaEntry } from "../utils/demoEntry";
 import { getEntryPartnerInvite, HOME_RECORD_PATH, HOME_RECORD_REDIRECT } from "../utils/homeRecordEntry";
 
@@ -39,7 +40,7 @@ export default function Login({ comingSoon = false }) {
     await signIn();
   };
 
-  const signIn = async localAccount => {
+  const signIn = async (localAccount, localDestination) => {
     const localAdmin = localAccount === "admin";
     if (pending) return;
     setError("");
@@ -94,8 +95,8 @@ export default function Login({ comingSoon = false }) {
       }
       localStorage.setItem("user_email", localAccount ? user.email : email);
 
-      if (localAccount === "analyst") {
-        navigate("/partner-programmes", { replace: true });
+      if (partnerAccounts.some(account => account.name === localAccount) || (localAdmin && localDestination)) {
+        navigate(localAdmin ? localDestination : "/partner-programmes", { replace: true });
         return;
       }
 
@@ -184,9 +185,11 @@ export default function Login({ comingSoon = false }) {
   const showLocalMaya = localMayaEntry();
   const showLocalAdmin = process.env.REACT_APP_LOCAL_ADMIN_LOGIN === "true" &&
     process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
-  const showLocalAnalyst = process.env.REACT_APP_LOCAL_ANALYST_LOGIN === "true" &&
+  const showLocalPartnerRoles = process.env.REACT_APP_LOCAL_PARTNER_ROLE_LOGIN === "true" &&
     process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
-  const switchingLocalAccount = (showLocalMaya || showLocalAdmin || showLocalAnalyst) && searchParams.get("switch") === "1";
+  const showLocalAnalyst = (process.env.REACT_APP_LOCAL_ANALYST_LOGIN === "true" || showLocalPartnerRoles) &&
+    process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
+  const switchingLocalAccount = (showLocalMaya || showLocalAdmin || showLocalAnalyst || showLocalPartnerRoles) && searchParams.get("switch") === "1";
   if (checkingSession) return null;
   if (signedInUser && !loginSucceeded.current && !switchingLocalAccount) {
     if (comingSoon) return <Navigate to={comingSoonDestination(signedInUser)} replace />;
@@ -213,12 +216,33 @@ export default function Login({ comingSoon = false }) {
         {error && <p className="ht-error" role="alert">{error}</p>}
         <Button variant="cyan" type="submit" pending={pending}>{pending ? "Logging in…" : "Log in"}</Button>
       </form>
-      {(showLocalAdmin || showLocalMaya || showLocalAnalyst) && (
-        <div className="ht-journey-actions" aria-label="Local demo sign-in">
-          {showLocalMaya && <Button variant="secondary" disabled={pending} onClick={() => navigate(demoDestination)}>Log in as Maya</Button>}
-          {showLocalAdmin && <Button variant="secondary" disabled={pending} onClick={() => signIn("admin")}>Admin login · localhost only</Button>}
-          {showLocalAnalyst && <Button variant="secondary" disabled={pending} onClick={() => signIn("analyst")}>Log in as Partner Analyst</Button>}
-        </div>
+      {(showLocalAdmin || showLocalMaya || showLocalAnalyst || showLocalPartnerRoles) && (
+        <section className="ht-demo-accounts" aria-label="Local demo sign-in">
+          <h2>Explore the demo as…</h2>
+          <p>Switch between synthetic accounts. Each view uses that account’s existing permissions.</p>
+          {showLocalMaya && <div className="ht-demo-account-group">
+            <h3>Homeowner</h3>
+            <Button variant="secondary" disabled={pending} onClick={() => navigate(demoDestination)}>Log in as Maya</Button>
+          </div>}
+          {showLocalAdmin && <div className="ht-demo-account-group">
+            <h3>HomeTruth team</h3>
+            <p>The partnership manager is an internal HomeTruth admin, separate from a partner’s programme manager.</p>
+            <div className="ht-journey-actions">
+              <Button variant="secondary" disabled={pending} onClick={() => signIn("admin", "/admin/partner-programmes")}>HomeTruth partnership manager</Button>
+              <Button variant="secondary" disabled={pending} onClick={() => signIn("admin")}>Admin login · localhost only</Button>
+            </div>
+          </div>}
+          {showLocalAnalyst && <div className="ht-demo-account-group">
+            <h3>Partner client team</h3>
+            <p>These accounts belong to the synthetic partner programme. They do not receive access to homeowner records.</p>
+            {partnerAccounts.filter(account => showLocalPartnerRoles || account.name === "analyst").map(account => (
+              <div className="ht-demo-role" key={account.name}>
+                <Button variant="secondary" disabled={pending} onClick={() => signIn(account.name)}>Log in as {account.label}</Button>
+                <p>{account.description}</p>
+              </div>
+            ))}
+          </div>}
+        </section>
       )}
       {!comingSoon && <p>New to HomeTruth? <a href={registrationHref}>Create an account</a></p>}
     </AccountPage>
