@@ -3,6 +3,31 @@ import { Link } from 'react-router-dom';
 import { quoteRequest } from '../api/api';
 import { Button, Field } from './homepage/HomeTruth';
 
+
+function ServiceSource({ snapshot }) {
+  return (
+    <div>
+      <h4>{snapshot.itemName} · previous service</h4>
+      <p>{snapshot.visit.date || 'Date unknown'} · {snapshot.visit.provider || 'Provider unknown'}</p>
+      <p>{snapshot.visit.description}</p>
+      <p>Source ({snapshot.visit.sourceKind}): {snapshot.visit.source}</p>
+      <p>Next due: {snapshot.dueDate} · {snapshot.visit.nextDateSource}</p>
+      {snapshot.evidence && (
+        <Link to={`/documents?preview=${encodeURIComponent(snapshot.evidence.documentId)}`}>
+          Review service evidence: {snapshot.evidence.name}
+        </Link>
+      )}
+      {snapshot.contact ? (
+        <p>Contact confirmed by the homeowner for this simulation: {snapshot.contact.name} · {snapshot.contact.email}.
+          Basis: {snapshot.contact.source}. This is not independent verification or a preferred supplier.</p>
+      ) : (
+        <p>The previous provider name is suggested from visit history; it is not a preferred or verified recipient.
+          Enter the missing email and review who you want to contact for this simulation.</p>
+      )}
+    </div>
+  );
+}
+
 export default function QuoteRequest({ propertyId, task }) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(null);
@@ -59,7 +84,7 @@ export default function QuoteRequest({ propertyId, task }) {
       {!loaded && !error && <p role="status">Loading request…</p>}
       {loaded && <>
         {snapshot && !serviceSource && <div><p>Survey page {snapshot.pageNumber} · saved source</p><blockquote>{snapshot.excerpt}</blockquote><Link className="ht-workspace-link" to={`/documents?propertyId=${encodeURIComponent(propertyId)}&followUp=${encodeURIComponent(task.id)}`}>Review original passage</Link></div>}
-        {serviceSource && <div><h4>{snapshot.itemName} · previous service</h4><p>{snapshot.visit.date || 'Date unknown'} · {snapshot.visit.provider || 'Provider unknown'}</p><p>{snapshot.visit.description}</p><p>Source ({snapshot.visit.sourceKind}): {snapshot.visit.source}</p><p>Next due: {snapshot.dueDate} · {snapshot.visit.nextDateSource}</p>{snapshot.evidence && <Link to={`/documents?preview=${encodeURIComponent(snapshot.evidence.documentId)}`}>Review service evidence: {snapshot.evidence.name}</Link>}{snapshot.contact ? <p>Contact confirmed by the homeowner for this simulation: {snapshot.contact.name} · {snapshot.contact.email}. Basis: {snapshot.contact.source}. This is not independent verification or a preferred supplier.</p> : <p>The previous provider name is suggested from visit history; it is not a preferred or verified recipient. Enter the missing email and review who you want to contact for this simulation.</p>}</div>}
+        {serviceSource && <ServiceSource snapshot={snapshot} />}
         {sourceUnavailable && <p role="alert">The source is unavailable or changed. Approval and delivery are blocked until you review the current evidence and save again.</p>}
         <Field id={`quote-name-${task.id}`} label="Contractor name" value={form.recipientName} disabled={pending || locked} maxLength={180} onChange={event => setForm({ ...form, recipientName: event.target.value })} />
         <Field id={`quote-email-${task.id}`} label="Synthetic contractor email" type="email" value={form.recipientEmail} disabled={pending || locked} maxLength={254} onChange={event => setForm({ ...form, recipientEmail: event.target.value })} />
