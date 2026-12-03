@@ -1,0 +1,20 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import Homepage from './Homepage';
+import { askAnonymousAI } from '../api/api';
+jest.mock('../api/api', () => ({ askAnonymousAI: jest.fn() }));
+jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: null, loading: false }) }));
+jest.mock('react-router-dom', () => ({ Link: props => <a href={props.to}>{props.children}</a>, Navigate: () => null, useLocation: () => ({}), useOutlet: () => null }));
+jest.mock('../components/homepage/Journey', () => ({ __esModule: true, default: props => <><button onClick={() => props.ask('How do I use my washing machine?')}>Ask</button><a href={props.continueQuestionHref}>Continue question</a><a href={props.getAccountLinks().login}>Start record</a></> }));
+jest.mock('../components/homepage/QuestionOptions', () => () => null);
+beforeEach(() => { sessionStorage.clear(); askAnonymousAI.mockReset(); });
+test('the live returned session accompanies the question while record setup keeps its destination', async () => {
+ askAnonymousAI.mockResolvedValue({reply: 'Continue with your saved appliance', session_id: 'guest-verified'});
+ render(<Homepage questionHome="/" />);
+ fireEvent.click(screen.getByText('Ask'));
+ await waitFor(() => expect(screen.getByRole('link', {name: 'Continue question'}).href).toContain('guest-verified'));
+ const href = new URL(screen.getByRole('link', {name: 'Continue question'}).href);
+ expect(href.searchParams.get('guest_session_id')).toBe('guest-verified');
+ expect(href.searchParams.get('redirect')).toBe('/ask-ai');
+ expect(screen.getByRole('link', {name: 'Start record'})).toHaveAttribute('href', '/login?redirect=%2Fproperty-profile');
+ expect(askAnonymousAI).toHaveBeenCalledTimes(1);
+});

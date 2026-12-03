@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 import { Link, Navigate, useLocation, useOutlet } from "react-router-dom";
 import { askAnonymousAI } from "../api/api";
 import Journey from "../components/homepage/Journey";
@@ -20,7 +20,7 @@ function RecordLink({ homeHref, fromAnswer, onClick, children }) {
 
 export default function Homepage({ questionHome }) {
   const { user, loading } = useAuth();
-  const sessionId = useRef(getHomeRecordGuestSession());
+  const [sessionId, setSessionId] = useState(getHomeRecordGuestSession);
   const { hash } = useLocation();
   const setupPage = useOutlet();
   const onPublicHomepage = questionHome === "/";
@@ -28,10 +28,11 @@ export default function Homepage({ questionHome }) {
   const ask = async question => {
     if (onPublicHomepage) clearHomeRecordTask();
     try {
-      const data = await askAnonymousAI(question, sessionId.current);
-      sessionId.current = data.session_id || sessionId.current;
+      const data = await askAnonymousAI(question, sessionId);
+      const nextSessionId = data.session_id || sessionId;
+      setSessionId(nextSessionId);
       if (onPublicHomepage && data.reply?.trim()) {
-        setHomeRecordGuestSession(sessionId.current);
+        setHomeRecordGuestSession(nextSessionId);
       }
       return { text: data.reply, action: localManualAskEnabled && isManualAction(data.actions), limited: data.conversationEnded || data.remainingQuestions === 0 };
     } catch (error) {
@@ -52,8 +53,9 @@ export default function Homepage({ questionHome }) {
           Composer={questionHome ? QuestionOptions : undefined} RecordLink={questionHome ? RecordLink : undefined}
           homeHref={questionHome || "/"} manualPreviewHref={onPublicHomepage ? "/find-my-manual" : undefined}
           loginHref={user ? "/dashboard" : "/login"} loginLabel={user ? "Go to dashboard" : undefined}
-          loginHrefWithAnswer={onPublicHomepage && !user ? accountLinks.login : undefined}
-          onAccountHandoff={() => setHomeRecordGuestSession(sessionId.current)} />
+          loginHrefWithAnswer={onPublicHomepage && !user ? `/login?${new URLSearchParams({redirect: "/ask-ai", guest_session_id: sessionId || ""})}` : undefined}
+          continueQuestionHref={onPublicHomepage && !user ? `/login?${new URLSearchParams({redirect: "/ask-ai", guest_session_id: sessionId || ""})}` : undefined}
+          onAccountHandoff={() => setHomeRecordGuestSession(sessionId)} />
       </div>
       {setupPage}
     </>

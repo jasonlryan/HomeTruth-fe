@@ -1,3 +1,4 @@
+import GuestClaimRecovery from "../components/GuestClaimRecovery";
 import { useAuth } from "../context/AuthContext";
 import ManualAskAction from "../features/items/ManualAskAction";
 import { isManualAction, manualScopeFor, localManualAskEnabled, readManualContext, rememberManualContext } from "../features/items/manualAskContext";
@@ -559,84 +560,15 @@ export default function AskAI() {
     const id =
       location.state?.conversationId ||
       (localManualAskEnabled ? new URLSearchParams(location.search).get("conversation") : null) ||
-      (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("ask_ai_open_conversation_id") : null) ||
       null;
     const claimId = id && String(id).trim() !== "" ? id : null;
 
-    let restoredMessages = [];
-    try {
-      const stored =
-        typeof sessionStorage !== "undefined" ? sessionStorage.getItem(GUEST_CHAT_MESSAGES_TO_RESTORE) : null;
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-          restoredMessages = parsed.map((msg, i) => ({
-            id: Date.now() + i,
-            role: msg.type === "user" ? "user" : "assistant",
-            content: msg.text || "",
-            time,
-          }));
-          sessionStorage.removeItem(GUEST_CHAT_MESSAGES_TO_RESTORE);
-          const sessionId = claimId || "guest-restored";
-          const questions = restoredMessages.filter((m) => m.role === "user").map((m) => m.content);
-          setMessages(restoredMessages);
-          const newSession = {
-            id: sessionId,
-            title: questions[0]
-              ? questions[0].substring(0, 50) + (questions[0].length > 50 ? "..." : "")
-              : "Previous chat",
-            preview: questions[0] || "New Chat",
-            createdAt: new Date(),
-            questions,
-            remaining: 0,
-            saved: false,
-            messages: restoredMessages,
-          };
-          restoredSessionRef.current = newSession;
-          setSessions((prev) => [newSession, ...prev]);
-          setCurrentSessionId(sessionId);
-        }
-      }
-    } catch (_) {}
-
+    // Authenticated history is the source of truth; unscoped tab text cannot
+    // establish ownership or turn a failed claim into a private conversation.
+    try { sessionStorage.removeItem(GUEST_CHAT_MESSAGES_TO_RESTORE); } catch {}
     if (claimId) {
-      const hasRestoredMessages = restoredMessages.length > 0;
-      loadConversationHistory(claimId, { silent: hasRestoredMessages })
-        .then((apiMsgs) => {
-          if (apiMsgs?.length === 0 && restoredMessages.length > 0) {
-            const questions = restoredMessages.filter((m) => m.role === "user").map((m) => m.content);
-            setMessages(restoredMessages);
-            setSessions((prev) => {
-              const existing = prev.find((s) => s.id === claimId);
-              if (existing) {
-                return prev.map((s) =>
-                  s.id === claimId ? { ...s, messages: restoredMessages, questions } : s
-                );
-              }
-              return [
-                {
-                  id: claimId,
-                  title: questions[0]
-                    ? questions[0].substring(0, 50) + (questions[0].length > 50 ? "..." : "")
-                    : "Previous chat",
-                  preview: questions[0] || "New Chat",
-                  createdAt: new Date(),
-                  questions,
-                  remaining: 0,
-                  saved: false,
-                  messages: restoredMessages,
-                },
-                ...prev,
-              ];
-            });
-          }
-        })
-        .finally(() => {
-          try {
-            sessionStorage.removeItem("ask_ai_open_conversation_id");
-          } catch (_) {}
-        });
+      setCurrentSessionId(String(claimId));
+      loadConversationHistory(String(claimId));
     }
 
     window.history.replaceState(
@@ -1314,6 +1246,10 @@ export default function AskAI() {
                 <HTGlyph name="expand" size={20} />
               </button>
             )}
+            <GuestClaimRecovery userId={user?.id} onClaim={id => {
+              setCurrentSessionId(String(id));
+              loadConversationHistory(String(id));
+            }} />
             <PageTitle>Ask HomeTruth</PageTitle>
             <div className="flex flex-wrap gap-2">
               <div className="bg-gray-100 text-gray-600 text-sm rounded-lg px-3 py-1">
