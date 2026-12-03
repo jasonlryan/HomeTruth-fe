@@ -1,5 +1,6 @@
 const { readFile } = require("node:fs/promises");
 const { createRequire } = require("node:module");
+const partnerAccounts = require("./utils/localPartnerAccounts.json");
 
 const loopback = (value, fallback) => {
   const port = value || fallback;
@@ -52,15 +53,18 @@ module.exports = app => {
         core, port,
       });
     }
-    const analystFixture = process.env.HOMETRUTH_LOCAL_PARTNER_EVIDENCE_FILE;
-    if (process.env.REACT_APP_LOCAL_ANALYST_LOGIN === "true" && analystFixture) {
-      const email = "analyst.evidence.demo@example.invalid";
+    const partnerFixture = process.env.HOMETRUTH_LOCAL_PARTNER_EVIDENCE_FILE;
+    for (const { name, email } of partnerAccounts) {
+      const enabled = name === "analyst"
+        ? process.env.REACT_APP_LOCAL_ANALYST_LOGIN === "true" || process.env.REACT_APP_LOCAL_PARTNER_ROLE_LOGIN === "true"
+        : process.env.REACT_APP_LOCAL_PARTNER_ROLE_LOGIN === "true";
+      if (!enabled || !partnerFixture) continue;
       serveLocalCustomerLogin(app, {
-        name: "analyst", core, port, email,
+        name, core, port, email,
         getPassword: async () => {
-          const fixture = JSON.parse(await readFile(analystFixture, "utf8"));
-          if (fixture.staff?.analyst?.email !== email || !fixture.password) {
-            throw new Error("Analyst demo fixture unavailable");
+          const fixture = JSON.parse(await readFile(partnerFixture, "utf8"));
+          if (fixture.staff?.[name]?.email !== email || typeof fixture.password !== "string" || !fixture.password) {
+            throw new Error("Partner role demo fixture unavailable");
           }
           return fixture.password;
         },
