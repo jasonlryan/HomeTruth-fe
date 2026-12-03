@@ -65,7 +65,7 @@ export default function GuestChat() {
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [savedMessageIds, setSavedMessageIds] = useState(new Set());
   const [conversationId, setConversationId] = useState(null);
-  const [guestSessionId, setGuestSessionId] = useState(() => sessionStorage.getItem("guest_chat_session_id"));
+  const [guestSessionId, setGuestSessionId] = useState(() => { try { return sessionStorage.getItem("guest_chat_session_id"); } catch { return null; } });
   const accountHref = path => `${path}?${new URLSearchParams({redirect: "/ask-ai", ...(guestSessionId ? {guest_session_id: guestSessionId} : {})})}`;
 
   const suggestions = [
@@ -117,8 +117,10 @@ export default function GuestChat() {
         resp = result.reply;
         if (result.session_id) {
           setGuestSessionId(result.session_id);
-          sessionStorage.setItem("guest_chat_session_id", result.session_id);
-          sessionStorage.setItem("guest_session_id_redirect", result.session_id);
+          try {
+            sessionStorage.setItem("guest_chat_session_id", result.session_id);
+            sessionStorage.setItem("guest_session_id_redirect", result.session_id);
+          } catch {}
         }
       }
       
@@ -129,6 +131,16 @@ export default function GuestChat() {
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }]);
     } catch (err) {
+      if (err?.response?.data?.sessionExpired) {
+        setGuestSessionId(null);
+        try {
+          sessionStorage.removeItem("guest_chat_session_id");
+          sessionStorage.removeItem("guest_session_id_redirect");
+        } catch {}
+        setQuestion(q);
+        setChatHistory(prev => [...prev.slice(0, -1), {type: 'ai', content: "Your previous guest session has ended. Your question is ready to send in a new session."}]);
+        return;
+      }
       console.error("AI Error:", err);
       setChatHistory(prev => [...prev, { 
         type: 'ai', 
@@ -150,8 +162,10 @@ export default function GuestChat() {
     setQuestion("");
     setConversationId(null);
     setGuestSessionId(null);
-    sessionStorage.removeItem("guest_chat_session_id");
-    sessionStorage.removeItem("guest_session_id_redirect");
+    try {
+      sessionStorage.removeItem("guest_chat_session_id");
+      sessionStorage.removeItem("guest_session_id_redirect");
+    } catch {}
     setSavedMessageIds(new Set());
   };
 

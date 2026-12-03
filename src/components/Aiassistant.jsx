@@ -1,5 +1,5 @@
 import HTGlyph from "./HTGlyph";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -7,7 +7,6 @@ import { askAnonymousAI } from "../api/api";
 
 const GUEST_SESSION_KEY = "guest_chat_session_id";
 const GUEST_MESSAGE_COUNT_KEY = "guest_chat_message_count";
-const GUEST_CHAT_MESSAGES_TO_RESTORE = "guest_chat_messages_to_restore";
 
 const MessageIcon = () => (
   <HTGlyph name="assistant" size={24} className="text-ht-cyan" />
@@ -37,6 +36,7 @@ function getStoredMessageCount() {
 function setStoredSession(sessionId, messageCount) {
   try {
     if (sessionId) sessionStorage.setItem(GUEST_SESSION_KEY, sessionId);
+    else { sessionStorage.removeItem(GUEST_SESSION_KEY); sessionStorage.removeItem("guest_session_id_redirect"); }
     sessionStorage.setItem(GUEST_MESSAGE_COUNT_KEY, String(messageCount));
   } catch (_) {}
 }
@@ -52,8 +52,6 @@ export default function AiAssistant() {
   const [sessionId, setSessionId] = useState(getStoredSessionId);
   const [userMessageCount, setUserMessageCount] = useState(getStoredMessageCount);
   const [blockedByApi, setBlockedByApi] = useState(false);
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
 
   const limitReached = userMessageCount >= 5 || blockedByApi;
 
@@ -62,30 +60,11 @@ export default function AiAssistant() {
     setUserMessageCount(getStoredMessageCount());
   }, []);
 
-  // Persist conversation when leaving the page (e.g. user clicks Log in in navbar) so Ask HomeTruth can restore it
-  useEffect(() => {
-    return () => {
-      const sid = getStoredSessionId();
-      const latest = messagesRef.current;
-      if (sid && latest.length > 1) {
-        try {
-          sessionStorage.setItem(GUEST_CHAT_MESSAGES_TO_RESTORE, JSON.stringify(latest));
-        } catch (_) {}
-      }
-    };
-  }, []);
-
   const suggestions = [
     { text: "What is leasehold?", color: "var(--ht-purple-light)" },
     { text: "Should i remortgage?", color: "var(--ht-purple-light)" },
     { text: "How much stamp duty will I pay?", color: "var(--ht-purple-light)" },
   ];
-
-  const persistConversationForRedirect = () => {
-    try {
-      sessionStorage.setItem(GUEST_CHAT_MESSAGES_TO_RESTORE, JSON.stringify(messages));
-    } catch (_) {}
-  };
 
   const goToLogin = () => {
     const sid = sessionId || "";
@@ -94,7 +73,6 @@ export default function AiAssistant() {
         sessionStorage.setItem("guest_session_id_redirect", sid);
       } catch (_) {}
     }
-    persistConversationForRedirect();
     navigate(`/login?redirect=/ask-ai&guest_session_id=${encodeURIComponent(sid)}`);
   };
 
@@ -105,7 +83,6 @@ export default function AiAssistant() {
         sessionStorage.setItem("guest_session_id_redirect", sid);
       } catch (_) {}
     }
-    persistConversationForRedirect();
     navigate(`/register?redirect=/ask-ai&guest_session_id=${encodeURIComponent(sid)}`);
   };
 
@@ -129,6 +106,14 @@ export default function AiAssistant() {
       setStoredSession(newSid, newCount);
       setMessages([...newMessages, { type: "ai", text: data.reply }]);
     } catch (err) {
+      if (err?.response?.data?.sessionExpired) {
+        setSessionId(null);
+        setUserMessageCount(0);
+        setStoredSession(null, 0);
+        setQuestion(q);
+        setMessages([...messages, {type: "ai", text: "Your previous guest session has ended. Your question is ready to send in a new session."}]);
+        return;
+      }
       const msg = (err?.response?.data?.message || err?.message || "").toLowerCase();
       const isBlocked = err?.response?.status === 429 || /blocked|too many request|rate limit/i.test(msg);
       const isLimit = err?.response?.data?.conversationEnded || (err?.response?.status === 400 && err?.response?.data?.message?.includes("log in")) || isBlocked;

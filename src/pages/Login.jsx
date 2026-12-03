@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { completeGuestClaim, retainGuestClaim } from "../utils/guestConversation";
 import { loginUser } from "../api/api";
@@ -20,6 +20,11 @@ export default function Login({ comingSoon = false }) {
   const [searchParams] = useSearchParams();
   const { login, logout, user: signedInUser, loading: checkingSession } = useAuth();
   const loginSucceeded = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const requestedRedirect = searchParams.get("redirect");
   const redirectTo = requestedRedirect && /^\/(?![/\\])/.test(requestedRedirect) ? requestedRedirect : null;
   const startingRecord = redirectTo === HOME_RECORD_PATH;
@@ -131,8 +136,10 @@ export default function Login({ comingSoon = false }) {
         retainGuestClaim(user.id, guestSessionId);
         try {
           const conversationId = await completeGuestClaim(user.id, guestSessionId);
+          if (!active.current || localStorage.getItem("token") !== token || String(localStorage.getItem("userId")) !== String(user.id)) return;
           navigate("/ask-ai", { replace: true, state: { conversationId } });
         } catch {
+          if (!active.current || localStorage.getItem("token") !== token || String(localStorage.getItem("userId")) !== String(user.id)) return;
           navigate("/ask-ai", { replace: true });
         }
         return;
@@ -216,7 +223,7 @@ export default function Login({ comingSoon = false }) {
           <p>Switch between synthetic accounts. Each view uses that account’s existing permissions.</p>
           {showLocalMaya && <div className="ht-demo-account-group">
             <h3>Homeowner</h3>
-            <Button variant="secondary" disabled={pending} onClick={() => navigate(demoDestination)}>Log in as Maya</Button>
+            <Button variant="secondary" disabled={pending} onClick={() => guestSessionId && redirectTo === "/ask-ai" ? signIn("maya") : navigate(demoDestination)}>Log in as Maya</Button>
           </div>}
           {showLocalAdmin && <div className="ht-demo-account-group">
             <h3>HomeTruth team</h3>

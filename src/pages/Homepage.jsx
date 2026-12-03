@@ -20,10 +20,10 @@ function RecordLink({ homeHref, fromAnswer, onClick, children }) {
 
 export default function Homepage({ questionHome }) {
   const { user, loading } = useAuth();
-  const [sessionId, setSessionId] = useState(getHomeRecordGuestSession);
-  const { hash } = useLocation();
+  const { hash, pathname } = useLocation();
   const setupPage = useOutlet();
-  const onPublicHomepage = questionHome === "/";
+  const onPublicHomepage = pathname === "/" || questionHome === "/";
+  const [sessionId, setSessionId] = useState(() => onPublicHomepage ? getHomeRecordGuestSession() : null);
 
   const ask = async question => {
     if (onPublicHomepage) clearHomeRecordTask();
@@ -37,6 +37,10 @@ export default function Homepage({ questionHome }) {
       return { text: data.reply, action: localManualAskEnabled && isManualAction(data.actions), limited: data.conversationEnded || data.remainingQuestions === 0 };
     } catch (error) {
       const response = error?.response;
+      if (response?.data?.sessionExpired) {
+        setSessionId(null);
+        if (onPublicHomepage) setHomeRecordGuestSession(null);
+      }
       if (response?.status === 429 || response?.data?.conversationEnded) return { limited: true };
       throw error;
     }
@@ -51,11 +55,11 @@ export default function Homepage({ questionHome }) {
       <div hidden={Boolean(setupPage)}>
         <Journey assetBase={assetBase} ask={ask} getAccountLinks={() => accountLinks}
           Composer={questionHome ? QuestionOptions : undefined} RecordLink={questionHome ? RecordLink : undefined}
-          homeHref={questionHome || "/"} manualPreviewHref={onPublicHomepage ? "/find-my-manual" : undefined}
+          homeHref={questionHome || "/"} manualPreviewHref={questionHome === "/" ? "/find-my-manual" : undefined}
           loginHref={user ? "/dashboard" : "/login"} loginLabel={user ? "Go to dashboard" : undefined}
           loginHrefWithAnswer={onPublicHomepage && !user ? `/login?${new URLSearchParams({redirect: "/ask-ai", guest_session_id: sessionId || ""})}` : undefined}
           continueQuestionHref={onPublicHomepage && !user ? `/login?${new URLSearchParams({redirect: "/ask-ai", guest_session_id: sessionId || ""})}` : undefined}
-          onAccountHandoff={() => setHomeRecordGuestSession(sessionId)} />
+          onAccountHandoff={() => { if (onPublicHomepage) setHomeRecordGuestSession(sessionId); }} />
       </div>
       {setupPage}
     </>

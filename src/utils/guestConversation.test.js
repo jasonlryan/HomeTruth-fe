@@ -6,7 +6,7 @@ test('keeps failed claims for the same account and consumes a successful retry w
   retainGuestClaim(1, 'guest-one');
   claimGuestSession.mockRejectedValueOnce(new Error('Temporarily unavailable'));
   await expect(completeGuestClaim(1, 'guest-one')).rejects.toThrow('Temporarily');
-  expect(pendingGuestClaim(1)).toEqual({ userId: '1', sessionId: 'guest-one' });
+  expect(pendingGuestClaim(1)).toEqual({ userId: '1', sessionId: 'guest-one', unavailable: false });
   expect(pendingGuestClaim(2)).toBeNull();
   claimGuestSession.mockResolvedValue({ conversation_id: 'claimed-one' });
   await expect(completeGuestClaim(1, 'guest-one')).resolves.toBe('claimed-one');
@@ -25,4 +25,14 @@ test('sign-out removes all guest handoff material and preserves unrelated tab st
   clearGuestConversation();
   expect(sessionStorage.length).toBe(1);
   expect(sessionStorage.getItem('unrelated')).toBe('preserved');
+});
+
+test('success removes matching homepage guest session but preserves unrelated homepage sessions', async () => {
+ sessionStorage.setItem('home_record_guest_session_id', 'guest-one');
+ retainGuestClaim(1, 'guest-one'); claimGuestSession.mockResolvedValue({conversation_id:'claimed'});
+ await completeGuestClaim(1, 'guest-one');
+ expect(sessionStorage.getItem('home_record_guest_session_id')).toBeNull();
+ sessionStorage.setItem('home_record_guest_session_id', 'guest-two');
+ retainGuestClaim(1, 'guest-one'); await completeGuestClaim(1, 'guest-one');
+ expect(sessionStorage.getItem('home_record_guest_session_id')).toBe('guest-two');
 });

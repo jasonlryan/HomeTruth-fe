@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Login from './Login';
 import accounts from '../utils/localPartnerAccounts.json';
+let mockSearch = "switch=1";
 const mockNavigate = jest.fn();
 const mockLogin = jest.fn();
 const mockLogout = jest.fn();
-jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useLocation: () => ({}), useSearchParams: () => [new URLSearchParams('switch=1')], Navigate: () => null }), { virtual: true });
+jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useLocation: () => ({}), useSearchParams: () => [new URLSearchParams(mockSearch)], Navigate: () => null }), { virtual: true });
 jest.mock('../api/api', () => ({ loginUser: jest.fn(), claimGuestSession: jest.fn() }));
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ login: mockLogin, logout: mockLogout, user: { id: 1, role: 'user' }, loading: false }) }));
 jest.mock('../utils/localDemo', () => ({ controlCentreEnabled: () => true, isLocalDemoOrigin: () => true }));
@@ -17,7 +18,7 @@ beforeEach(() => {
   process.env.REACT_APP_LOCAL_PARTNER_ROLE_LOGIN = 'true';
   process.env.REACT_APP_LOCAL_APPLIANCE_FLOW = 'true';
   mockNavigate.mockReset(); mockLogin.mockReset(); mockLogout.mockReset();
-  localStorage.clear(); global.fetch = jest.fn();
+  mockSearch = "switch=1"; sessionStorage.clear(); localStorage.clear(); global.fetch = jest.fn();
 });
 afterEach(() => { process.env = { ...original }; });
 function response(email, role = 'user') { fetch.mockResolvedValue({ ok: true, json: async () => ({ data: { token: 'fixture-session', user: { id: 9, email, role, first_name: 'Synthetic', last_name: 'Account' } } }) }); }
@@ -56,4 +57,18 @@ test('additional client roles stay hidden until their explicit flag is enabled',
   expect(screen.queryByText('Log in as Partner Sponsor')).toBeNull();
   expect(screen.queryByText('Log in as Partner Privacy Auditor')).toBeNull();
   expect(screen.getByText('Log in as Partner Analyst')).toBeVisible();
+});
+
+test('Maya guest login claims the original conversation instead of bypassing through demo entry', async () => {
+ mockSearch='switch=1&redirect=%2Fask-ai&guest_session_id=guest-one';
+ response('maya.demo@example.invalid');
+ mockLogin.mockImplementation((token,user) => {localStorage.setItem('token',token);localStorage.setItem('userId',user.id);});
+ const {claimGuestSession}=require('../api/api');
+ claimGuestSession.mockResolvedValue({conversation_id:'claimed-one'});
+ render(<Login />);
+ expect(screen.getByRole('link',{name:'Create an account'}).href).toContain('guest_session_id=guest-one');
+ fireEvent.click(screen.getByText('Log in as Maya'));
+ await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/ask-ai',{replace:true,state:{conversationId:'claimed-one'}}));
+ expect(claimGuestSession).toHaveBeenCalledWith('guest-one');
+ expect(fetch).toHaveBeenCalledWith('/_local/maya-login',expect.any(Object));
 });

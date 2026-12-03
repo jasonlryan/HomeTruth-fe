@@ -21,3 +21,25 @@ test('another account is never shown the pending guest question', () => {
  expect(screen.queryByRole('status')).toBeNull();
  expect(claimGuestSession).not.toHaveBeenCalled();
 });
+
+test('a definitive missing claim offers dismissal instead of an endless retry promise', async () => {
+ retainGuestClaim(1, 'missing');
+ claimGuestSession.mockRejectedValue({response:{status:404}});
+ render(<GuestClaimRecovery userId={1} onClaim={jest.fn()} />);
+ fireEvent.click(screen.getByRole('button'));
+ fireEvent.click(await screen.findByRole('button', {name:'Dismiss'}));
+ expect(screen.queryByRole('status')).toBeNull();
+});
+test('late owner hydration recovers the pending claim and account switch ignores a stale completion', async () => {
+ retainGuestClaim(1, 'guest-one');
+ let finish; claimGuestSession.mockImplementation(() => new Promise(resolve => {finish=resolve;}));
+ const onClaim=jest.fn();
+ const view=render(<GuestClaimRecovery userId={null} onClaim={onClaim} />);
+ expect(screen.queryByRole('status')).toBeNull();
+ view.rerender(<GuestClaimRecovery userId={1} onClaim={onClaim} />);
+ fireEvent.click(await screen.findByRole('button'));
+ view.rerender(<GuestClaimRecovery userId={2} onClaim={onClaim} />);
+ finish({conversation_id:'old-owner'});
+ await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+ expect(onClaim).not.toHaveBeenCalled();
+});
