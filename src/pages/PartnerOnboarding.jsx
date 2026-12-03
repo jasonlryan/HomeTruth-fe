@@ -1,3 +1,4 @@
+import PartnerContentPack from "../components/PartnerContentPack";
 import HTGlyph from "../components/HTGlyph";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -230,7 +231,7 @@ export default function PartnerOnboarding() {
       );
       setInviteData(attached);
       setStoredInvite(inviteCode, attached);
-      navigate("/property-profile");
+      navigate(`/property-profile?propertyId=${encodeURIComponent(record.property.id)}`);
     } catch (attachError) {
       setError(
         attachError.response?.data?.message || "This property could not be connected."
@@ -355,6 +356,7 @@ export default function PartnerOnboarding() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="grid gap-6">
             <PrivacyBoundary summary={acquisition.privacySummary} />
+            <PartnerContentPack pack={acquisition.contentPack} propertyId={user && consentComplete ? inviteData?.member?.propertyId : null} />
 
             {!user ? (
               <section className={`${surface} p-6 sm:p-8`} aria-labelledby="continue-title">
