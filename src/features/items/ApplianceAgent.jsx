@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { localManualAskEnabled } from "./manualAskContext";
 import { findItemManual, getApplianceAgentResult, saveAgentManual } from '../../api/api';
 const external = value => {
   try { const u=new URL(value); return u.protocol==='https:'&&!u.username&&!u.password ? u.href : null; } catch { return null; }
 };
 const activeStatus = value => ['running','importing'].includes(value?.status);
-export default function ApplianceAgent({ homeId, itemId, onSaved }) {
+export default function ApplianceAgent({ homeId, itemId, model, brand, owner, onSaved }) {
   const [result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmed,setConfirmed]=useState({}),[retry,setRetry]=useState(0),[checking,setChecking]=useState(true);
-  const alive=useRef(true), requestKey=useRef(null);
+  const alive=useRef(true), requestKey=useRef(null), submitting=useRef(false);
+  const storageKey = localManualAskEnabled && owner
+    ? JSON.stringify(["ht-manual-request", owner, homeId, itemId, brand, model])
+    : null;
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{
     let cancelled=false,timer;
@@ -18,10 +22,24 @@ export default function ApplianceAgent({ homeId, itemId, onSaved }) {
     load();return()=>{cancelled=true;clearTimeout(timer);};
   },[homeId,itemId,retry]);
   async function start(){
-    setBusy(true);setError('');setConfirmed({});requestKey.current ||= crypto.randomUUID();
-    try{const next=await findItemManual(homeId,itemId,requestKey.current);if(!alive.current)return;setResult(next);requestKey.current=null;if(activeStatus(next))setRetry(n=>n+1);}
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    setConfirmed({});
+    try {
+      try { if (storageKey) requestKey.current ||= sessionStorage.getItem(storageKey); } catch {}
+      requestKey.current ||= crypto.randomUUID();
+      try { if (storageKey) sessionStorage.setItem(storageKey, requestKey.current); } catch {}
+      const next = await findItemManual(homeId, itemId, requestKey.current);
+      try { if (storageKey && sessionStorage.getItem(storageKey) === requestKey.current) sessionStorage.removeItem(storageKey); } catch {}
+      requestKey.current = null;
+      if (!alive.current) return;
+      setResult(next);
+      if (activeStatus(next)) setRetry(n => n + 1);
+    }
     catch(e){if(alive.current)setError(e.response?.data?.message||'The lookup was interrupted. Reload the result to check whether it finished.');}
-    finally{if(alive.current)setBusy(false);}
+    finally{submitting.current=false;if(alive.current)setBusy(false);}
   }
   async function save(index){
     setBusy(true);setError('');
@@ -31,8 +49,8 @@ export default function ApplianceAgent({ homeId, itemId, onSaved }) {
   }
   return <div className="item-agent">
     <h3>Let HomeTruth find your manual</h3>
-    <p>We’ll search official manufacturer sources using the confirmed make and model. Review what we find before adding it to this item.</p>
-    <div className="journey-actions"><button type="button" className="journey-button" disabled={busy||checking||activeStatus(result)} onClick={start}>{result?'Search again':'Find my manual'}</button><button type="button" className="journey-link" disabled={busy} onClick={()=>setRetry(n=>n+1)}>Reload agent result</button></div>
+    {model && brand ? <p>Search official manufacturer sources for {brand} {model}. Review the result before adding it to this item.</p> : <p>Confirm the make and complete model in Item details before starting a search.</p>}
+    <div className="journey-actions">{(!result || ['no_match', 'failed'].includes(result.status)) && <button type="button" className="journey-button" disabled={!model||!brand||busy||checking} onClick={start}>Confirm appliance and search</button>}{error && <button type="button" className="journey-link" disabled={busy} onClick={()=>setRetry(n=>n+1)}>Reload agent result</button>}</div>
     {(busy||activeStatus(result))&&<p role="status">{result?.status==='importing'?'Retrieving the PDF and checking its model…':'HomeTruth is looking for your manual…'}</p>}
     {error&&<p role="alert">{error}</p>}
     {result&&<div aria-live="polite"><p>{result.notice}</p>{result.status!=='saved'&&result.limitations&&<p className="journey-note">{result.limitations}</p>}<p className="journey-note">Model: {result.identity?.brand} {result.identity?.model}. Your confirmed item details are kept.</p><button type="button" className="journey-link" onClick={async()=>{try{await navigator.clipboard.writeText(result.identity?.model||'');}catch{setError('Select and copy the model number shown above.');}}}>Copy model number</button>

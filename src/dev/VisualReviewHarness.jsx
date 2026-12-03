@@ -1,6 +1,6 @@
+import HTGlyph from "../components/HTGlyph";
 import { useEffect } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ShieldCheck, UserRound, Wrench } from "lucide-react";
 import api from "../api/api";
 import { useAuth } from "../context/AuthContext";
 
@@ -430,7 +430,7 @@ const visualPartnerProgrammeEntry = () => {
     role,
     assignmentStatus: "active",
     capabilities: [
-      ...(operational ? ["programme:view"] : []),
+      ...(operational ? ["programme:view", ...(role === "privacy_auditor" ? ["report:definitions:view"] : ["report:view", "report:export"])] : []),
       ...(auditAllowed ? ["audit:view"] : []),
     ],
     programme: {
@@ -1210,6 +1210,23 @@ function installVisualReviewApiMock() {
       return toAxiosResponse(config, { success: true, data: assignment });
     }
 
+    if (method === "get" && path.match(/^\/api\/partner\/programmes\/\d+\/evidence(?:\/(?:definitions|export))?$/)) {
+      const params = new URLSearchParams(window.location.search);
+      const definitions = {
+        minimumParticipants: 10, minimumCell: 5,
+        denominator: "Distinct eligible participants with current processing, analytics and reporting consent.",
+        interpretation: "Recorded engagement only. No claims or financial outcomes are inferred.",
+        metrics: ["activation", "propertySetup", "documents", "taskGeneration", "taskEngagement", "propertyQuestions", "repeatUse", "feedback"].map((key) => ({ key, label: key.replace(/([A-Z])/g, " $1"), definition: "Distinct participants with recorded activity in this calendar month.", sources: ["fixture_activity"], coverage: "instrumented", unit: "participants" })),
+      };
+      if (path.endsWith("definitions")) return toAxiosResponse(config, { success: true, data: definitions });
+      if (params.get("denied") === "1") return toAxiosError(config, { success: false, message: "Partner programme access is not permitted" }, 403);
+      const state = params.get("evidenceState") || "available";
+      const report = {
+        state: state === "approval_required" ? state : "available", generatedAt: "2026-10-25T09:00:00Z", month: config.params?.month || "2026-09", definitions,
+        partitions: state === "approval_required" ? [] : [{ campaign: { id: 1, name: "Autumn homeowner programme" }, state, eligibleParticipants: state === "available" ? 40 : null, metrics: state === "available" ? definitions.metrics.map((metric, index) => ({ key: metric.key, state: index === 2 ? "suppressed" : "measured", count: index === 2 ? null : 20, rate: index === 2 ? null : 50 })) : [] }],
+      };
+      return toAxiosResponse(config, path.endsWith("export") ? report : { success: true, data: report });
+    }
     if (method === "get" && path === "/api/partner/programmes") {
       const params = new URLSearchParams(window.location.search);
       return toAxiosResponse(config, {
@@ -1469,7 +1486,7 @@ export default function VisualReviewHarness() {
       <div className="mx-auto max-w-5xl">
         <div className="mb-8 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-sky-50 text-ht-cyan">
-            <Wrench size={22} />
+            <HTGlyph name="repair" size={22} />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Visual Review Harness</h1>
@@ -1482,7 +1499,7 @@ export default function VisualReviewHarness() {
         <div className="grid gap-6 md:grid-cols-2">
           <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
             <div className="mb-4 flex items-center gap-2">
-              <UserRound className="text-ht-cyan" size={20} />
+              <HTGlyph name="user" className="text-ht-cyan" size={20} />
               <h2 className="text-lg font-semibold text-gray-900">User Screens</h2>
             </div>
             <div className="grid gap-2">
@@ -1502,7 +1519,7 @@ export default function VisualReviewHarness() {
 
           <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
             <div className="mb-4 flex items-center gap-2">
-              <ShieldCheck className="text-ht-purple" size={20} />
+              <HTGlyph name="consent" className="text-ht-purple" size={20} />
               <h2 className="text-lg font-semibold text-gray-900">Admin Screens</h2>
             </div>
             <div className="grid gap-2">

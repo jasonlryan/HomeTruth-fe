@@ -1,9 +1,8 @@
+import HTGlyph from "./HTGlyph";
 import { useState, useEffect, useRef } from "react";
-import { useAuth } from "../context/AuthContext";
 import { Link, useNavigate } from "react-router-dom";
 
 export default function Navbar() {
-  const { user } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
@@ -20,9 +19,7 @@ export default function Navbar() {
   }, []);
 
   const navLinks = [
-    { label: "Get started", path: "/start" },
-    { label: "AskAI", path: user ? "/ask-ai" : "/chat" },
-    { label: "How it works", path: "/#how-it-works" },
+    { label: "How it works", path: "/how-it-works" },
     { label: "Home Truths", path: "/home-truths" },
     { label: "Privacy", path: "/privacy-policy" },
   ];
@@ -59,10 +56,10 @@ export default function Navbar() {
           </Link>
 
           <Link
-            to={user ? "/dashboard" : "/login"}
+            to="/login"
             className="bg-ht-cyan hover:bg-ht-cyan-light text-white px-4 py-1.5 rounded-lg font-medium transition-all duration-200 shadow-sm hover:shadow-md"
           >
-            {user ? "My workspace" : "Log in"}
+            Log in
           </Link>
         </div>
 
@@ -72,9 +69,7 @@ export default function Navbar() {
           className="hamburger-btn lg:hidden text-gray-600 hover:text-ht-cyan transition-colors focus:outline-none p-2 rounded-md hover:bg-gray-50"
           aria-label="Toggle menu"
         >
-          <span className="material-symbols-outlined text-3xl">
-            {isMenuOpen ? "close" : "menu"}
-          </span>
+          <HTGlyph name={isMenuOpen ? "close" : "menu"} size={24} />
         </button>
       </div>
 
@@ -93,9 +88,7 @@ export default function Navbar() {
                 className="w-full text-left px-4 py-4 text-lg font-semibold text-gray-700 hover:bg-blue-50 hover:text-ht-cyan rounded-xl transition-all flex items-center justify-between group"
               >
                 {link.label}
-                <span className="material-symbols-outlined text-gray-300 group-hover:text-ht-cyan transition-transform group-hover:translate-x-1">
-                  chevron_right
-                </span>
+                <HTGlyph name="chevron-right" size={24} className="text-gray-300 group-hover:text-ht-cyan transition-transform group-hover:translate-x-1" />
               </Link>
             ))}
             <div className="pt-4 px-4 pb-2 space-y-3">
@@ -110,12 +103,12 @@ export default function Navbar() {
               </button>
               <button
                 onClick={() => {
-                  navigate(user ? "/dashboard" : "/login");
+                  navigate("/login");
                   setIsMenuOpen(false);
                 }}
                 className="w-full bg-ht-cyan text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-ht-cyan-light transition-all active:scale-[0.98]"
               >
-                {user ? "My workspace" : "Log in"}
+                Log in
               </button>
             </div>
           </div>

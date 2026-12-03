@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ItemWorkspace from './ItemWorkspace';
 import * as api from '../../api/api';
@@ -240,9 +240,8 @@ test('removing evidence clears an answer and its selected source', async () => {
     name: 'Remove association'
   }));
   await waitFor(() => expect(screen.queryByText('programme A')).not.toBeInTheDocument());
-  expect(screen.getByRole('button', {
-    name: 'Send question'
-  })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Send question' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open manuals and related records' })).toHaveAttribute('href', '#item-manuals');
 });
 test('keeps a sourced answer and retrieves it after revisiting the item', async () => {
   api.askItemAI.mockResolvedValue({
@@ -323,4 +322,19 @@ test('confirmation keeps the explicitly selected source with the new item withou
 
 test('an interrupted create retains its idempotency key before the request is retried',async()=>{
  api.createHomeItem.mockRejectedValue(new Error('Connection lost'));show();fireEvent.click(await screen.findByRole('button',{name:'Add an item'}));fireEvent.click(screen.getByRole('button',{name:'I can’t identify it — enter what I know'}));fireEvent.change(screen.getByLabelText('Name for this item'),{target:{value:'Boiler'}});fireEvent.click(screen.getByRole('button',{name:'Confirm and save item'}));await screen.findByRole('alert');const stored=JSON.parse(sessionStorage.getItem('hometruth:item-draft:v1:signed-in:42:new'));expect(stored.requestKey).toBe('e99d6b94-a656-4591-b78f-cdeab470c315');expect(stored.draft.name).toBe('Boiler');
+});
+
+test('switching receipt intake to public search clears private input and ignores pending proposals', async () => {
+  let resolve;
+  api.identifyHomeItem.mockReturnValue(new Promise(done => { resolve = done; }));
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add an item' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Receipt, email or warranty text' }));
+  fireEvent.change(screen.getByLabelText('Paste the relevant receipt, email or warranty text'), { target: { value: 'Private receipt for account 123' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Find my item' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find online' }));
+  expect(screen.getByLabelText('Product link or description')).toHaveValue('');
+  await act(async () => resolve({ candidates: [{ name: 'Stale private proposal', brand: 'Example', model: 'W100' }] }));
+  expect(screen.queryByText('Stale private proposal')).not.toBeInTheDocument();
+  expect(api.identifyHomeItem).toHaveBeenCalledTimes(1);
 });

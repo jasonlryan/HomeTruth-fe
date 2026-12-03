@@ -68,12 +68,14 @@ export default function CodeScanner({
       stream.current = media;
       video.current.srcObject = media;
       await video.current.play();
+      if (!mounted.current || active !== cycle.current) return;
       setRunning(true);
       const frame = async () => {
         if (!mounted.current || active !== cycle.current) return;
         try {
           if (video.current.readyState >= 2) {
             const code = await decodeImage(video.current);
+            if (!mounted.current || active !== cycle.current) return;
             if (code) {
               onCode(code.slice(0, 24000));
               stop();
@@ -81,6 +83,7 @@ export default function CodeScanner({
             }
           }
         } catch {
+          if (!mounted.current || active !== cycle.current) return;
           setError('The camera frame could not be read. Try a code photo.');
           stop();
           return;
