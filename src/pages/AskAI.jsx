@@ -170,7 +170,7 @@ export default function AskAI() {
   const [propertyContext, setPropertyContext] = useState(() =>
     getPropertyContextFromLocation(location)
   );
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => typeof location.state?.question === "string" ? location.state.question.slice(0, 4000) : "");
   const [messages, setMessages] = useState([]);
   const [saveError, setSaveError] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(null);
@@ -513,10 +513,10 @@ export default function AskAI() {
 
     // Check if there's a query from Dashboard
     const dashboardQuery = localStorage.getItem("dashboard_query");
-    if (dashboardQuery) {
+    if (dashboardQuery && typeof location.state?.question !== "string") {
       setInput(dashboardQuery);
-      localStorage.removeItem("dashboard_query"); // Clear it after using
     }
+    localStorage.removeItem("dashboard_query"); // Consume obsolete dashboard handoff too.
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

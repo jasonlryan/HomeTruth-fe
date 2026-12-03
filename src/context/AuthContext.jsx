@@ -1,3 +1,4 @@
+import { clearItemDrafts } from '../features/items/itemDraft';
 import { createContext, useContext, useEffect, useState } from "react";
 import { clearHomeRecordHandoff } from "../utils/homeRecordEntry";
 
@@ -51,6 +52,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     clearHomeRecordHandoff();
+    clearItemDrafts();
     // Clear all authentication related data
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem("user_name");

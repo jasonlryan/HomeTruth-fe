@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { attachItemEvidence, askItemAI, createHomeItem, detachItemEvidence, getHomeItem, getHomeItems, getUserDocuments, identifyHomeItem, updateHomeItem, uploadDocument, getItemAnswers, saveItemAnswer, deleteItemAnswer, getItemEvidenceFile, keepVaultManual } from '../../api/api';
 import './Items.css';
 import ApplianceAgent from './ApplianceAgent';
+import CodeScanner from './CodeScanner';
 import ManufacturerManualLink from './ManufacturerManualLink';
 import IdentificationCandidates from './IdentificationCandidates';
 import RecordPreview from './RecordPreview';
@@ -383,11 +384,19 @@ export default function ItemWorkspace({
             })}>Open item →</button></article>)}</div>
     </>}
     {mode === 'identify' && <><h2>Let’s find your item.</h2><p>Choose a source. You’ll review the suggested match before anything is saved.</p>
-      <div className="journey-actions" role="group" aria-label="Identify from">{[['photo', 'Label photo'], ['text', 'Receipt, email or warranty text'], ['document', 'A saved document'], ['online', 'Find online']].map(([value, label]) => <button key={value} className={`journey-button ${method === value ? '' : 'journey-secondary'}`} aria-pressed={method === value} onClick={() => {
+      <div className="journey-actions" role="group" aria-label="Identify from">{[['photo', 'Label photo'], ['code', 'QR or barcode'], ['text', 'Receipt, email or warranty text'], ['document', 'A saved document'], ['online', 'Find online']].map(([value, label]) => <button key={value} className={`journey-button ${method === value ? '' : 'journey-secondary'}`} aria-pressed={method === value} onClick={() => {
+            if (value === method) return;
+            generation.current += 1;
+            setBusy(false);
+            setError('');
+            setText('');
+            setPhoto(null);
+            setDocId('');
             setMethod(value);
             setProposals(null);
             if (value === 'document') loadDocuments();
           }}>{label}</button>)}</div>
+      {method === 'code' && <CodeScanner onCode={value => { setText(value); setProposals(null); }} />}
       <form onSubmit={identify} className="journey-panel item-intake">
         {method === 'photo' ? <><label className="item-field">Photograph the rating label<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required onChange={e => setPhoto(e.target.files?.[0] || null)} /></label><p className="journey-note">Use the printed label with brand and model, rather than the appliance’s appearance. Maximum 5 MB. This selected image is sent to HomeTruth’s AI service for analysis.</p></> : method === 'document' ? <><label className="item-field">Choose your document<select value={docId} required onChange={e => setDocId(e.target.value)}><option value="">Choose a document</option>{documents.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label><p className="journey-note">Only this selected document’s readable text is analysed. No inbox access is requested.</p></> : <><label className="item-field">{method === 'code' ? 'Code or QR content' : method === 'online' ? 'Product link or description' : 'Paste the relevant receipt, email or warranty text'}<textarea required maxLength={method === 'online' ? 300 : 24000} value={text} onChange={e => setText(e.target.value)} /></label><p className="journey-note">{method === 'code' ? 'Review the decoded content or paste a code. A registration URL may not identify an exact model.' : method === 'online' ? 'Use a product description or public product link. Leave out personal details and serial numbers. Results need your review.' : 'Select just the relevant content. HomeTruth analyses this text; it does not read your inbox.'}</p></>}
         <button className="journey-button" type="submit">Find my item</button>

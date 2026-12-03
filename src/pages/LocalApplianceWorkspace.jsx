@@ -52,7 +52,7 @@ export default function LocalApplianceWorkspace() {
       {home && (
         <ItemWorkspace key={homeId} homeId={homeId} homeLabel={address(home)} owner={String(user?.id || "")}
           canManage={canWrite.has(home.relationship?.permissionLevel)}
-          askGeneral={() => navigate(`/ask-ai?propertyId=${homeId}`)} />
+          askGeneral={question => navigate(`/ask-ai?propertyId=${homeId}`, { state: { question } })} />
       )}
     </div>
   );
