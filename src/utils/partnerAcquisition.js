@@ -77,6 +77,7 @@ export const buildConsentPayload = (definitions, choices) =>
 export const acquisitionContentFromInvite = (inviteData = {}) => {
   const acquisition = inviteData.acquisition || inviteData.branding || {};
   return {
+    contentPack: acquisition.contentPack || null,
     eyebrow: acquisition.eyebrow || "A HomeTruth partner programme",
     headline:
       acquisition.headline || "Everything about your home, clearer and easier to manage",
