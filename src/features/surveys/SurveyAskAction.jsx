@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getSurveyFindings, uploadDocument, resumeSurveyQuestion } from "../../api/api";
+import SurveyFindingFollowUp from "./SurveyFindingFollowUp";
 export const surveyAction = actions => actions?.find(action => action?.actionId === "read_survey_findings");
 const positive = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : undefined;
 const key = (user, message) => `ht-survey:${user}:${message}`;
@@ -29,7 +30,7 @@ function SurveyTask({ userId, messageId, action, fallbackPropertyId, question, i
   useEffect(() => {
     if (!userId) return;
     let active=true; setResult(null); setError(""); setDenied(false);
-    const request=initial.current ? Promise.resolve(initial.current) : continuation && messageId ? resumeSurveyQuestion(question,messageId,scope) : getSurveyFindings(scope);
+    const request=initial.current ? Promise.resolve(initial.current) : continuation && messageId ? resumeSurveyQuestion(question,messageId,scope) : getSurveyFindings({...scope, ...(question ? { question } : {})});
     initial.current=null;
     request.then(value => {
       if (!active) return;
@@ -72,7 +73,20 @@ function SurveyTask({ userId, messageId, action, fallbackPropertyId, question, i
     {canAttach&&<label className="block">Attach your survey to this home<input aria-label="Attach survey" className="block" type="file" accept=".pdf,.docx,.jpg,.jpeg" disabled={busy} onChange={attach}/></label>}
     {busy&&<p role="status">Attaching your survey, then continuing your question…</p>}
     {result?.status==='processing'&&<button type="button" onClick={()=>setRetry(value=>value+1)}>Continue reading survey</button>}
-    {result?.findings?.map((finding,index)=><article key={index}><p>{finding.text}</p>{finding.citation&&<>{finding.citation.excerpt!==finding.text&&<blockquote className="border-l-2 pl-3">{finding.citation.excerpt}</blockquote>}<p className="text-sm">Source: <Link className="underline" to={`/documents?preview=${finding.citation.documentId}`}>{finding.citation.documentName}</Link>{finding.citation.pageNumber?`, page ${finding.citation.pageNumber}`:''}</p></>}</article>)}
+    {result?.findings?.map((finding,index) => (
+      <article className="space-y-3" key={JSON.stringify([finding.citation, index])}>
+        {finding.text !== finding.citation?.excerpt && <p>{finding.text}</p>}
+        {finding.citation && <>
+          <blockquote className="border-l-2 pl-3">{finding.citation.excerpt}</blockquote>
+          <p className="text-sm">Source: <Link className="underline" to={`/documents?preview=${finding.citation.documentId}`}>{finding.citation.documentName}</Link>{finding.citation.pageNumber ? `, page ${finding.citation.pageNumber}` : ''}</p>
+        </>}
+        {result.canFollowUp === true && !finding.passage && <p className="ht-workspace-muted">A precise PDF passage could not be verified, so a passage-linked follow-up is unavailable for this finding.</p>}
+        {result.canFollowUp === true && result.propertyId && finding.passage && (
+          <SurveyFindingFollowUp propertyId={result.propertyId} passage={finding.passage}
+            suggestedTitle={finding.suggestedFollowUp} onRefresh={() => setRetry(value => value + 1)} />
+        )}
+      </article>
+    ))}
     {error&&<p role="alert">{error} {!missing&&!denied&&<button type="button" onClick={()=>setRetry(value=>value+1)}>Try again</button>}</p>}
   </section>;
 }

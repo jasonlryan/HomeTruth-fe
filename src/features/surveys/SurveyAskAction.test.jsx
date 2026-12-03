@@ -66,3 +66,24 @@ test('read-only missing evidence offers no upload and denial offers no blind ret
  const view=render(<SurveyAskAction {...props}/>);await screen.findByText('A contributor must add the survey.');expect(screen.queryByLabelText('Attach survey')).toBeNull();view.unmount();
  getSurveyFindings.mockRejectedValueOnce({response:{status:404}});render(<SurveyAskAction {...props}/>);await screen.findByRole('alert');expect(screen.queryByRole('button',{name:'Try again'})).toBeNull();
 });
+
+test('roof question survives re-read and offers confirmation only for a verified writable passage',async()=>{
+ const passage={documentId:4,propertyDocumentId:12,pageNumber:6,start:0,end:30,digest:'verified'};
+ getSurveyFindings.mockResolvedValue({...answer,canFollowUp:true,findings:[{...answer.findings[0],passage}]});
+ render(<SurveyAskAction {...props} question="What did my survey say about the roof?"/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Follow up on this finding'}));
+ expect(screen.getByRole('form',{name:'Confirm survey follow-up'})).toBeVisible();
+ expect(getSurveyFindings).toHaveBeenCalledWith({propertyId:8,question:'What did my survey say about the roof?'});
+});
+
+test.each([
+ {status:'unsupported',message:'No roof observation was found.',findings:[]},
+ {...answer,canFollowUp:false},
+ {...answer,canFollowUp:true},
+])('unsupported, read-only and unverified sources cannot offer a saved passage reminder',async result=>{
+ getSurveyFindings.mockResolvedValue(result);
+ render(<SurveyAskAction {...props}/>);
+ await waitFor(()=>expect(getSurveyFindings).toHaveBeenCalled());
+ if(result.message) await screen.findByText(result.message);else await screen.findByText(answer.findings[0].text);
+ expect(screen.queryByRole('button',{name:'Follow up on this finding'})).toBeNull();
+});

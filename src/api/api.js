@@ -1,3 +1,4 @@
+import { surveyTopic } from "../features/surveys/surveyTopic";
 import axios from "axios";
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -979,7 +980,9 @@ export const appendItemVisit = async (homeId, itemId, payload) => (await api.pos
 export const resolveApplianceQuestion = async (homeId, payload) => (await api.post(`${itemPath(homeId)}/assistance`, payload, {timeout:60000})).data.data;
 
 export const getSurveyFindings = async (scope = {}) => {
-  const res = await api.get("/api/user-documents/survey-findings", { params: scope });
+  const { propertyId, documentId, question } = scope;
+  const topic = surveyTopic(question);
+  const res = await api.get("/api/user-documents/survey-findings", { params: { propertyId, documentId, ...(topic ? { topic } : {}) } });
   return res.data?.data;
 };
 
