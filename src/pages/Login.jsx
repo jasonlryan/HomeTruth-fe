@@ -16,7 +16,7 @@ export default function Login({ comingSoon = false }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
-  const { login, user: signedInUser, loading: checkingSession } = useAuth();
+  const { login, logout, user: signedInUser, loading: checkingSession } = useAuth();
   const loginSucceeded = useRef(false);
   const requestedRedirect = searchParams.get("redirect");
   const redirectTo = requestedRedirect && /^\/(?![/\\])/.test(requestedRedirect) ? requestedRedirect : null;
@@ -36,21 +36,22 @@ export default function Login({ comingSoon = false }) {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    await signIn(false);
+    await signIn();
   };
 
-  const signIn = async localAdmin => {
+  const signIn = async localAccount => {
+    const localAdmin = localAccount === "admin";
     if (pending) return;
     setError("");
     setEmailError("");
     setPasswordError("");
 
     let valid = true;
-    if (!localAdmin && !/\S+@\S+\.\S+/.test(email)) {
+    if (!localAccount && !/\S+@\S+\.\S+/.test(email)) {
       setEmailError("Please enter a valid email address.");
       valid = false;
     }
-    if (!localAdmin && password.length < 6) {
+    if (!localAccount && password.length < 6) {
       setPasswordError("Password must be at least 6 characters.");
       valid = false;
     }
@@ -59,13 +60,13 @@ export default function Login({ comingSoon = false }) {
     setPending(true);
     try {
       let res;
-      if (localAdmin) {
-        const response = await fetch("/_local/admin-login", {
+      if (localAccount) {
+        const response = await fetch(`/_local/${localAccount}-login`, {
           method: "POST",
-          headers: { "X-HomeTruth-Local-Admin": "1" },
+          headers: { [`X-HomeTruth-Local-${localAccount}`]: "1" },
         });
         res = await response.json();
-        if (!response.ok) throw new Error(res.message || "Local admin login failed.");
+        if (!response.ok) throw new Error(res.message || "Local demo login failed.");
       } else {
         res = await loginUser({ email, password });
       }
@@ -77,6 +78,7 @@ export default function Login({ comingSoon = false }) {
       if (!token) throw new Error("Token not found in response.");
 
       loginSucceeded.current = true;
+      if (localAccount && signedInUser) logout();
       login(token, user);
 
       if (userRole) {
@@ -90,7 +92,12 @@ export default function Login({ comingSoon = false }) {
       } else {
         localStorage.setItem("require_profile", "true");
       }
-      localStorage.setItem("user_email", localAdmin ? user.email : email);
+      localStorage.setItem("user_email", localAccount ? user.email : email);
+
+      if (localAccount === "analyst") {
+        navigate("/partner-programmes", { replace: true });
+        return;
+      }
 
       // Handle extension redirect if present
       const redirectUri = new URLSearchParams(window.location.search).get(
@@ -177,7 +184,9 @@ export default function Login({ comingSoon = false }) {
   const showLocalMaya = localMayaEntry();
   const showLocalAdmin = process.env.REACT_APP_LOCAL_ADMIN_LOGIN === "true" &&
     process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
-  const switchingLocalAccount = (showLocalMaya || showLocalAdmin) && searchParams.get("switch") === "1";
+  const showLocalAnalyst = process.env.REACT_APP_LOCAL_ANALYST_LOGIN === "true" &&
+    process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
+  const switchingLocalAccount = (showLocalMaya || showLocalAdmin || showLocalAnalyst) && searchParams.get("switch") === "1";
   if (checkingSession) return null;
   if (signedInUser && !loginSucceeded.current && !switchingLocalAccount) {
     if (comingSoon) return <Navigate to={comingSoonDestination(signedInUser)} replace />;
@@ -204,10 +213,11 @@ export default function Login({ comingSoon = false }) {
         {error && <p className="ht-error" role="alert">{error}</p>}
         <Button variant="cyan" type="submit" pending={pending}>{pending ? "Logging in…" : "Log in"}</Button>
       </form>
-      {(showLocalAdmin || showLocalMaya) && (
+      {(showLocalAdmin || showLocalMaya || showLocalAnalyst) && (
         <div className="ht-journey-actions" aria-label="Local demo sign-in">
           {showLocalMaya && <Button variant="secondary" disabled={pending} onClick={() => navigate(demoDestination)}>Log in as Maya</Button>}
-          {showLocalAdmin && <Button variant="secondary" disabled={pending} onClick={() => signIn(true)}>Admin login · localhost only</Button>}
+          {showLocalAdmin && <Button variant="secondary" disabled={pending} onClick={() => signIn("admin")}>Admin login · localhost only</Button>}
+          {showLocalAnalyst && <Button variant="secondary" disabled={pending} onClick={() => signIn("analyst")}>Log in as Partner Analyst</Button>}
         </div>
       )}
       {!comingSoon && <p>New to HomeTruth? <a href={registrationHref}>Create an account</a></p>}
