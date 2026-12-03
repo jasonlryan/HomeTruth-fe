@@ -1,5 +1,6 @@
 import { controlCentreEnabled } from "../utils/localDemo";
 import HTGlyph from "../components/HTGlyph";
+import { useAuth } from "../context/AuthContext";
 import DocumentWorkspace from '../components/DocumentWorkspace';
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -8,15 +9,26 @@ import { Status } from "../components/homepage/HomeTruth";
 import "../components/workspace.css";
 import { getUserDocuments, getFollowUpPassage, getUserDocumentRecord, deleteDocument, uploadDocument } from "../api/api";
 
+const positiveId = value => /^(?:[1-9]\d*)$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+
 export default function Documents() {
+  const { user } = useAuth();
+  const userId = user?.id;
+  const uploadOwner = useRef(userId);
+  uploadOwner.current = userId;
+  const uploadVersion = useRef(0);
+  const uploading = useRef(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const { state } = useLocation();
   const followUpId = controlCentreEnabled() ? searchParams.get("followUp") : null;
-  const sourcePropertyId = Number(followUpId ? searchParams.get("propertyId") : state?.sourcePropertyId);
+  // Only the survey-follow-up URL carries property scope. A bare propertyId query
+  // must not turn a global Vault upload into a property write.
+  const stateMatchesAccount = userId != null && String(state?.sourceUserId) === String(userId);
+  const sourcePropertyId = positiveId(followUpId ? (searchParams.getAll("propertyId").length === 1 && searchParams.getAll("followUp").length === 1 ? searchParams.get("propertyId") : null) : stateMatchesAccount ? state?.sourcePropertyId : null);
   const fromControlCentre = Boolean(followUpId || state?.fromControlCentre);
   const [passageResult, setPassageResult] = useState(null);
   const hasSourceProperty = Number.isSafeInteger(sourcePropertyId) && sourcePropertyId > 0;
-  const returnState = followUpId && hasSourceProperty ? { sourcePropertyId, fromControlCentre: true } : state;
+  const returnState = followUpId && hasSourceProperty ? { sourcePropertyId, sourceUserId: userId, fromControlCentre: true } : state;
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("earliest"); // "earliest" | "latest" | "name"
   const [showSortDropdown, setShowSortDropdown] = useState(false);
@@ -44,8 +56,31 @@ export default function Documents() {
   const contextMenuRef = useRef(null);
   const requestVersion = useRef(0);
 
+  useEffect(() => {
+    uploadVersion.current += 1;
+    uploading.current = false;
+    setSuccessMessage(null);
+    setError(null);
+    setProcessingMessage(null);
+    setDocuments([]);
+    setSelectedDocument(null);
+    setPassageResult(null);
+    setUploadedFiles([]);
+    return () => { uploadVersion.current += 1; };
+  }, [userId]);
+
+  useEffect(() => {
+    uploadVersion.current += 1;
+    uploading.current = false;
+    setLoading(false);
+    setSuccessMessage(null);
+    setError(null);
+    setProcessingMessage(null);
+  }, [sourcePropertyId, followUpId]);
+
   // Fetch documents
   const fetchDocuments = useCallback(async () => {
+    if (userId == null) { setLoading(false); return; }
     const version = ++requestVersion.current;
     setLoading(true);
     setError(null);
@@ -81,7 +116,7 @@ export default function Documents() {
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
-  }, [searchQuery, sortBy, filters, pagination.page, pagination.limit]);
+  }, [searchQuery, sortBy, filters, pagination.page, pagination.limit, userId]);
 
   useEffect(() => {
     fetchDocuments();
@@ -106,12 +141,12 @@ export default function Documents() {
       }
     });
     return () => { active = false; controller.abort(); };
-  }, [searchParams]);
+  }, [searchParams, userId]);
 
   useEffect(() => {
     if (!followUpId || !hasSourceProperty) return;
     const controller = new AbortController();
-    const resultKey = `${sourcePropertyId}:${followUpId}`;
+    const resultKey = `${userId}:${sourcePropertyId}:${followUpId}`;
     async function openPassage() {
       try {
         const passage = await getFollowUpPassage(sourcePropertyId, followUpId, controller.signal);
@@ -124,9 +159,9 @@ export default function Documents() {
     }
     openPassage();
     return () => controller.abort();
-  }, [followUpId, hasSourceProperty, sourcePropertyId]);
+  }, [followUpId, hasSourceProperty, sourcePropertyId, userId]);
 
-  const activePassage = passageResult?.resultKey === `${sourcePropertyId}:${followUpId}` ? passageResult : null;
+  const activePassage = passageResult?.resultKey === `${userId}:${sourcePropertyId}:${followUpId}` ? passageResult : null;
   const openDocument = followUpId ? activePassage?.document : selectedDocument;
 
   function closeWorkspace() {
@@ -170,54 +205,75 @@ export default function Documents() {
   };
 
   const handleFileUpload = async (files) => {
-    const validFiles = Array.from(files).filter((file) => {
-      const validTypes = [
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "image/jpeg",
-        "image/jpg",
-      ];
-      const maxSize = 10 * 1024 * 1024;
-      return validTypes.includes(file.type) && file.size <= maxSize;
-    });
-
-    if (validFiles.length === 0) {
-      setError("No valid files to upload");
+    if (uploading.current || userId == null) return;
+    const owner = userId;
+    const version = ++uploadVersion.current;
+    const current = () => uploadOwner.current === owner && uploadVersion.current === version;
+    const requestedScope = Boolean(followUpId || state?.sourcePropertyId != null);
+    if (requestedScope && (!hasSourceProperty || (followUpId && (!positiveId(followUpId) || !activePassage?.passage)))) {
+      setError("The upload home could not be verified. Reopen Vault from your home record or Control centre.");
       return;
     }
-
+    const failures = [];
+    const validFiles = Array.from(files).filter(file => {
+      const valid = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/jpg"].includes(file.type) && file.size <= 10 * 1024 * 1024;
+      if (!valid) failures.push(file.name);
+      return valid;
+    });
+    uploading.current = true;
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
     setProcessingMessage("Reviewing your document…");
-
-    let uploadSuccess = false;
+    const succeeded = [];
+    const unavailableForSearch = [];
+    const incompleteSearch = [];
+    const failureDetails = [];
     for (const file of validFiles) {
+      if (!current()) return;
       try {
         const formData = new FormData();
         formData.append("documents", file);
-        await uploadDocument(formData);
-        uploadSuccess = true;
-      } catch {
-        setError(`Failed to upload ${file.name}`);
-        setProcessingMessage(null);
+        if (hasSourceProperty) formData.append("propertyId", String(sourcePropertyId));
+        // The server rechecks current membership and contributor permission.
+        const response = await uploadDocument(formData);
+        if (!current()) return;
+        const result = response?.data?.results?.find(result => result.filename === file.name);
+        const saved = response?.data?.documents?.find(document => document.name === file.name);
+        if (response?.success === true && result?.status === "success" && saved &&
+            (!hasSourceProperty || Number(saved.property_link?.propertyId) === sourcePropertyId)) {
+          succeeded.push(file.name);
+          if (saved.search_index_available === false) unavailableForSearch.push(file.name);
+          else if (saved.search_index_complete === false) incompleteSearch.push(file.name);
+        } else {
+          failures.push(file.name);
+          if (result?.error) failureDetails.push(`${file.name}: ${result.error}`);
+        }
+      } catch (error) {
+        if (!current()) return;
+        failures.push(file.name);
+        const result = error?.response?.data?.data?.results?.find(result => result.filename === file.name);
+        if (result?.error) failureDetails.push(`${file.name}: ${result.error}`);
       }
     }
-
-    if (uploadSuccess) {
-      setTimeout(async () => {
-        await fetchDocuments();
-      }, 1000);
-      setSuccessMessage(`Successfully uploaded ${validFiles.length} file(s)`);
-      setTimeout(() => setSuccessMessage(null), 3000);
-    }
-
+    if (!current()) return;
+    if (succeeded.length) await fetchDocuments();
+    if (!current()) return;
+    const searchNotes = [
+      unavailableForSearch.length ? `Search is currently unavailable for: ${unavailableForSearch.join(", ")}.` : "",
+      incompleteSearch.length ? `Search is available for only part of: ${incompleteSearch.join(", ")}.` : "",
+    ].filter(Boolean).join(" ");
+    setSuccessMessage(succeeded.length ? `Successfully uploaded ${succeeded.length} file(s): ${succeeded.join(", ")}${searchNotes ? `. ${searchNotes}` : ""}` : null);
+    setError(failures.length ? `Could not upload: ${failures.join(", ")}.${failureDetails.length ? ` ${failureDetails.join(" ")}` : ""}` : null);
     setUploadedFiles([]);
     setLoading(false);
     setProcessingMessage(null);
+    uploading.current = false;
   };
 
   const handleFileInput = (e) => {
     const files = Array.from(e.target.files || []);
+    e.target.value = "";
     handleFileUpload(files);
   };
 

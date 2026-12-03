@@ -870,7 +870,7 @@ export default function PropertyProfile() {
                       : "No linked documents yet."
                   }
                 >
-                  <Link className="ht-workspace-link inline-block mt-2" to="/documents" state={{ sourcePropertyId: selectedRecord.property.id }}>Open Vault</Link>
+                  <Link className="ht-workspace-link inline-block mt-2" to="/documents" state={{ sourcePropertyId: selectedRecord.property.id, sourceUserId: userId }}>Open Vault</Link>
                 </StatusPanel>
                 <StatusPanel
                   icon="consent"
