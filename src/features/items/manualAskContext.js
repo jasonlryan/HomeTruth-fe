@@ -34,3 +34,11 @@ export const savedExactManual = item => item?.evidence?.find(evidence =>
   evidence.role === "manual" && evidence.matchStatus === "user_confirmed" &&
   evidence.hasText && evidence.status === "ready" && evidence.exactModel
 );
+
+// Persisted scope wins after clarification; a home-only legacy action keeps a
+// more specific same-home selection while the backend rechecks access.
+export function manualScopeFor(actions, fallback) {
+  const action=actions?.find(value=>value.actionId === 'find_appliance_manual' && value.homeId);
+  if (!action) return fallback;
+  return {...(String(action.homeId) === String(fallback?.homeId) ? fallback : {}), ...action};
+}

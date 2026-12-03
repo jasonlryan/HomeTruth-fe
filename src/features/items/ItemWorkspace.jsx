@@ -1,3 +1,4 @@
+import ManualAskAction from "./ManualAskAction";
 import { localManualAskEnabled, rememberManualContext, savedExactManual } from "./manualAskContext";
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -77,7 +78,10 @@ export default function ItemWorkspace({
   owner = 'signed-in'
 }) {
   const [params, setParams] = useSearchParams();
+  const [operatingQuestion,setOperatingQuestion] = useState('');
+  const [submittedOperatingQuestion,setSubmittedOperatingQuestion] = useState('');
   const itemId = params.get('home') === String(homeId) && /^[1-9]\d*$/.test(params.get('item') || '') ? Number(params.get('item')) : null;
+  useEffect(()=>{setOperatingQuestion('');setSubmittedOperatingQuestion('');},[homeId,itemId,owner]);
   const [items, setItems] = useState([]),
     [item, setItem] = useState(null),
     [loading, setLoading] = useState(true),
@@ -462,7 +466,27 @@ export default function ItemWorkspace({
               if (current()) setItem(result);
             })}>Remove association</button>}</article>)}{!savedManual && !vaultManual && boschManual && <ManufacturerManualLink key={item.id + ":" + item.version} homeId={homeId} item={item} canManage={canManage} />}{canManage && !savedManual && !vaultManual && <details><summary>Search for another manufacturer source</summary><ApplianceAgent key={`${homeId}:${item.id}:${item.version}`} homeId={homeId} itemId={item.id} model={record.identity.model} brand={record.identity.brand} owner={owner} onSaved={()=>setReload(n=>n+1)} /></details>}{canManage && <button type="button" className="journey-link" onClick={() => {setMode('evidence');setDocId('');loadDocuments();}}>I have a manual or related record</button>}</section>
       {previewId && <RecordPreview documentId={previewId} onClose={() => setPreviewId(null)} />}
-      <section className="journey-panel item-intake"><h2>AskAI about this item</h2>{readableEvidence.length === 0 ? <p>To ask about operating this appliance, attach a readable manual and confirm it belongs to this item. <a className="journey-link" href="#item-manuals">Open manuals and related records</a></p> : <><p>Select a confirmed record for HomeTruth to read, then enter your question.</p><form onSubmit={e => {
+      {localManualAskEnabled && record.category === 'appliance' && (
+        <section className="journey-panel item-intake">
+          <h2>Ask about operating this appliance</h2>
+          <p>HomeTruth checks the saved manual or the official manufacturer instructions.</p>
+          <form onSubmit={e => {
+            e.preventDefault();
+            setSubmittedOperatingQuestion(operatingQuestion.trim());
+          }}>
+            <label className="item-field">Appliance question
+              <textarea required maxLength={4000} value={operatingQuestion}
+                onChange={e => setOperatingQuestion(e.target.value)} />
+            </label>
+            <button className="journey-button" type="submit">Check operating instructions</button>
+          </form>
+          {submittedOperatingQuestion && (
+            <ManualAskAction userId={owner} question={submittedOperatingQuestion}
+              scope={{homeId,itemId:item.id}} />
+          )}
+        </section>
+      )}
+      <section className="journey-panel item-intake"><h2>Ask about selected records</h2>{readableEvidence.length === 0 ? <p>To ask about a specific receipt, warranty or other record, attach readable evidence and confirm it belongs to this item. <a className="journey-link" href="#item-manuals">Open manuals and related records</a></p> : <><p>Select a confirmed record for HomeTruth to read, then enter your question.</p><form onSubmit={e => {
             e.preventDefault();
             run(async current => {
               const result = await askItemAI(homeId, item.id, {
