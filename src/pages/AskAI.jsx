@@ -1,6 +1,6 @@
 import { useAuth } from "../context/AuthContext";
 import ManualAskAction from "../features/items/ManualAskAction";
-import { isManualAction, localManualAskEnabled, readManualContext, rememberManualContext } from "../features/items/manualAskContext";
+import { isManualAction, manualScopeFor, localManualAskEnabled, readManualContext, rememberManualContext } from "../features/items/manualAskContext";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -1540,7 +1540,7 @@ export default function AskAI() {
                             isSaved={isQAPairSaved(pair)}
                             action={localManualAskEnabled && isManualAction(pair.answer.actions) &&
                               <ManualAskAction key={pair.answer.id} userId={user?.id} messageId={pair.answer.chatHistoryId} question={pair.question.content}
-                                scope={pair.answer.manualScope ?? readManualContext(user?.id, pair.answer.chatHistoryId)} />}
+                                scope={manualScopeFor(pair.answer.actions, pair.answer.manualScope ?? readManualContext(user?.id, pair.answer.chatHistoryId))} />}
                             isStreaming={streamingMessageId === pair.answer.id}
                             streamingText={streamingMessageId === pair.answer.id ? streamingText : ""}
                           />
