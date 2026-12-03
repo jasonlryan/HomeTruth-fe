@@ -965,3 +965,9 @@ export async function getDemoKnowledgeDocument(id, signal) {
   const response = await api.get(`${demoKnowledgePath}/${encodeURIComponent(id)}`, { baseURL: "", signal });
   return response.data.data;
 }
+
+export async function quoteRequest(propertyId, taskId, action = 'read', body = {}) {
+  const path = `/api/property-records/${encodeURIComponent(propertyId)}/tasks/${encodeURIComponent(taskId)}/quote-request`;
+  const response = action === 'read' ? await api.get(path) : action === 'save' ? await api.put(path, body) : await api.post(`${path}/${action}`, body);
+  return response.data.data;
+}

@@ -1,3 +1,4 @@
+import QuoteRequest from '../components/QuoteRequest';
 import { localManualAskEnabled, rememberManualContext } from "../features/items/manualAskContext";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -55,6 +56,7 @@ function TaskList({ tasks, empty, profilePath, propertyId, canContribute, userId
                 </Button>
               )}
             </div>
+            {canOpenPassage && canContribute && process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED === 'true' && <QuoteRequest key={`${propertyId}:${userId}:${task.id}`} propertyId={propertyId} task={task} />}
           </li>
         );
       })}
