@@ -338,3 +338,17 @@ test('switching receipt intake to public search clears private input and ignores
   expect(screen.queryByText('Stale private proposal')).not.toBeInTheDocument();
   expect(api.identifyHomeItem).toHaveBeenCalledTimes(1);
 });
+
+
+test('legacy unsaved history remains recoverable without entering the removed replacement editor', async () => {
+ const key = 'hometruth:item-draft:v1:signed-in:42:7';
+ const draft = { mode: 'edit', editSection: 'history', version: 1, savedAt: Date.now(), draft: { ...record, history: [{ date: '2025-02-01', type: 'service', description: 'Unfinished previous-editor service', provider: 'Previous provider', nextDate: '2026-02-01' }] } };
+ sessionStorage.setItem(key, JSON.stringify(draft));
+ show('/appliances?item=7&home=42');
+ expect(await screen.findByText(/The history editor has changed/)).toBeInTheDocument();
+ expect(screen.getByRole('button', { name: 'Resume item setup' })).toBeDisabled();
+ expect(screen.getByText(/Unfinished previous-editor service/)).toHaveTextContent('Previous provider');
+ expect(screen.getByRole('button', { name: 'Record a visit' })).toBeInTheDocument();
+ expect(JSON.parse(sessionStorage.getItem(key)).draft.history).toEqual(draft.draft.history);
+ expect(api.updateHomeItem).not.toHaveBeenCalled();
+});

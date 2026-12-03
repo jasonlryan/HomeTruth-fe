@@ -31,3 +31,20 @@ test('repeat contact uses previous provider and remains editable and unsent', ()
 test('read-only user cannot change visit or draft repeat enquiry', () => {
   render(<ServiceVisits item={item} homeId={8} canManage={false} onSaved={() => {}} />); expect(screen.queryByText('Record a visit')).not.toBeInTheDocument();
 });
+
+
+test('completion bounds the actual date and switching provenance removes a hidden evidence link', async () => {
+  const confirmed = { eventId: '22222222-2222-4222-8222-222222222222', visitId: '33333333-3333-4333-8333-333333333333', status: 'confirmed', type: 'service', description: 'Annual service', scheduledDate: '2025-01-01', confirmation: 'Provider appointment', sourceKind: 'document', source: 'Saved booking document', evidenceId: 8 };
+  appendItemVisit.mockResolvedValue({});
+  render(<ServiceVisits item={{ ...item, record: { ...item.record, history: [confirmed] }, evidence: [{ id: 8, name: 'Booking', matchStatus: 'user_confirmed' }] }} homeId={8} canManage onSaved={() => {}} />);
+  fireEvent.click(screen.getByText('Update visit status'));
+  expect(screen.getByLabelText('Actual work date (leave unknown if work has not happened)')).toHaveAttribute('max', new Date().toISOString().slice(0, 10));
+  fireEvent.change(screen.getByLabelText('Source type'), { target: { value: 'owner_declaration' } });
+  expect(screen.queryByLabelText('Supporting evidence')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Actual work date (leave unknown if work has not happened)'), { target: { value: '2025-01-01' } });
+  fireEvent.change(screen.getByLabelText('Work outcome (required for completion)'), { target: { value: 'Service completed' } });
+  fireEvent.click(screen.getByText('Save visit record'));
+  await waitFor(() => expect(appendItemVisit).toHaveBeenCalled());
+  expect(appendItemVisit.mock.calls[0][2].event.sourceKind).toBe('owner_declaration');
+  expect(appendItemVisit.mock.calls[0][2].event.evidenceId).toBeUndefined();
+});

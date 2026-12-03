@@ -353,7 +353,7 @@ export default function ItemWorkspace({
     {notice && <p role="status" className="journey-status">{notice}</p>}
     {error && <div role="alert" className="journey-status"><p>{error}</p>{mode === 'list' && <button className="journey-link" onClick={() => setReload(n => n + 1)}>Reload records</button>}</div>}
     {loading && <p role="status">Loading your equipment…</p>}
-    {resume && !loading && mode === 'list' && <div className="journey-status"><p>You have unfinished item details in this tab.</p><div className="journey-actions"><button className="journey-link" onClick={() => {
+    {resume && !loading && mode === 'list' && <div className="journey-status"><p>You have unfinished item details in this tab.</p>{resume.mode === 'edit' && resume.editSection === 'history' && <div><p>The history editor has changed. Your unfinished entries are kept below for reference. Use Record a visit to add new work without replacing saved history, then discard this older draft when you have recovered what you need.</p><details><summary>Review unfinished history entries</summary>{(resume.draft?.history || []).map((entry, index) => <p key={index}>{entry.date || 'Date unknown'} · {entry.type} · {entry.description}{entry.provider ? ` · Provider: ${entry.provider}` : ''}{entry.cost ? ` · Cost: ${entry.cost.currency} ${entry.cost.amount} · ${entry.cost.date} · ${entry.cost.source}` : ''}{entry.nextDate ? ` · Next date: ${entry.nextDate}` : ''}</p>)}</details></div>}<div className="journey-actions"><button className="journey-link" disabled={resume.mode === 'edit' && resume.editSection === 'history'} onClick={() => {
           if (resume.mode === 'edit' && resume.version !== item?.version) {
             setError('The saved record changed. Start a new edit so newer details are preserved.');
             return;
@@ -492,7 +492,7 @@ export default function ItemWorkspace({
               await deleteItemAnswer(homeId, item.id, saved.id);
               if (current()) setSavedAnswers(rows => rows.filter(r => r.id !== saved.id));
             })}>Remove saved answer</button></article>)}</section>
-      {canManage && <details className="item-intake"><summary>Archive this item</summary><p>The record will leave this home’s active inventory. Original documents are kept.</p><button className="journey-link" onClick={() => run(async current => {
+      {canManage && <details className="item-intake"><summary>Archive this item</summary><p>The record will leave this home’s active inventory and its open next-service reminder will be marked no longer relevant. Original documents and visit history are kept.</p><button className="journey-link" onClick={() => run(async current => {
             await updateHomeItem(homeId, item.id, {
               version: item.version,
               archived: true
