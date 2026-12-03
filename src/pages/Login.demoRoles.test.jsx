@@ -72,3 +72,15 @@ test('Maya guest login claims the original conversation instead of bypassing thr
  expect(claimGuestSession).toHaveBeenCalledWith('guest-one');
  expect(fetch).toHaveBeenCalledWith('/_local/maya-login',expect.any(Object));
 });
+
+test('ordinary login honours its task return despite a stale new-user flag', async () => {
+ mockSearch='switch=1&redirect=%2Fcontrol-centre%3FpropertyId%3D9';
+ localStorage.setItem('new_user','true');
+ const { loginUser } = require('../api/api');
+ loginUser.mockResolvedValue({data:{token:'ordinary-session',user:{id:22,email:'ordinary@example.invalid',role:'user',first_name:'Ordinary',last_name:'Owner'}}});
+ render(<Login />);
+ fireEvent.change(screen.getByLabelText('Email'),{target:{value:'ordinary@example.invalid'}});
+ fireEvent.change(screen.getByLabelText('Password'),{target:{value:'fixture-password'}});
+ fireEvent.click(screen.getByRole('button',{name:'Log in',exact:true}));
+ await waitFor(()=>expect(mockNavigate).toHaveBeenCalledWith('/control-centre?propertyId=9',{replace:true,state:{claimHomepageAnswer:false}}));
+});

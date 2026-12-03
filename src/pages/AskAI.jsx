@@ -1,3 +1,5 @@
+import { readQuestionHandoff } from "../utils/questionHandoff";
+import HomeAskAction, { homeAction } from '../components/HomeAskAction';
 import SurveyAskAction, { surveyAction } from "../features/surveys/SurveyAskAction";
 import GuestClaimRecovery from "../components/GuestClaimRecovery";
 import { useAuth } from "../context/AuthContext";
@@ -60,7 +62,7 @@ function PropertyContextNotice({ context, onClear }) {
         onClick={onClear}
         className="rounded-md px-2 py-1 text-xs font-medium text-ht-cyan hover:bg-white"
       >
-        Clear
+        Clear and start new chat
       </button>
     </div>
   );
@@ -172,7 +174,7 @@ export default function AskAI() {
   const [propertyContext, setPropertyContext] = useState(() =>
     getPropertyContextFromLocation(location)
   );
-  const [input, setInput] = useState(() => typeof location.state?.question === "string" ? location.state.question.slice(0, 4000) : "");
+  const [input, setInput] = useState(() => readQuestionHandoff(location.state, user?.id));
   const [messages, setMessages] = useState([]);
   const [saveError, setSaveError] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(null);
@@ -187,7 +189,7 @@ export default function AskAI() {
   const [isChatHistoryVisible, setIsChatHistoryVisible] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [streamingMessageId, setStreamingMessageId] = useState(null);
-  const [searchWeb, setSearchWeb] = useState(true);
+  const [searchWeb, setSearchWeb] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState(null);
 
   const toStableResponseKey = (value) => {
@@ -513,12 +515,8 @@ export default function AskAI() {
     // Hydrate saved icon state from persisted notes
     hydrateSavedNoteResponseKeys();
 
-    // Check if there's a query from Dashboard
-    const dashboardQuery = localStorage.getItem("dashboard_query");
-    if (dashboardQuery && typeof location.state?.question !== "string") {
-      setInput(dashboardQuery);
-    }
-    localStorage.removeItem("dashboard_query"); // Consume obsolete dashboard handoff too.
+    // Remove the historical unscoped handoff without reading another account’s text.
+    localStorage.removeItem("dashboard_query");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -788,6 +786,7 @@ export default function AskAI() {
         content: fullResponse,
         actions,
         manualScope,
+        homeContext: result.homeContext,
         surveyResult: result.surveyResult,
         surveyOwnerId: user?.id,
         time,
@@ -1037,10 +1036,11 @@ export default function AskAI() {
     }
   };
 
-  const handleNewSession = () => {
+  const handleNewSession = (options = {}) => {
     resetAnswerDelivery();
     setMessages([]);
-    setInput("");
+    if (!options.preserveInput) setInput("");
+    else rememberManualContext(user?.id, null);
     setSaveError(null);
     setSaveSuccess(null);
     setCurrentSessionId(null);
@@ -1313,7 +1313,7 @@ export default function AskAI() {
                 <div className="rounded-2xl border border-gray-200 bg-white p-3 flex flex-col gap-3 shadow-sm">
                   <PropertyContextNotice
                     context={propertyContext}
-                    onClear={clearPropertyContext}
+                    onClear={() => handleNewSession({ preserveInput: true })}
                   />
                   <div className="relative w-full">
                     <input
@@ -1477,7 +1477,11 @@ export default function AskAI() {
                             messageId={pair.answer.id}
                             onSave={() => toggleSaveQAPair(pair.id)}
                             isSaved={isQAPairSaved(pair)}
-                            action={surveyAction(pair.answer.actions) ? <SurveyAskAction key={`${user?.id}:${pair.answer.id}`} userId={user?.id} messageId={pair.answer.chatHistoryId} action={surveyAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} question={pair.question.content} initialResult={pair.answer.surveyOwnerId === user?.id ? pair.answer.surveyResult : null} /> : localManualAskEnabled && isManualAction(pair.answer.actions) &&
+                            action={homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
+                              if (result.propertyId) setPropertyContext({id: result.propertyId, label: home?.label || `Property ${result.propertyId}`});
+                              const latest = result.chatHistory?.[result.chatHistory.length - 1];
+                              setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', actions: result.actions || latest?.actions || [], homeContext: null, surveyResult: result.surveyResult, surveyOwnerId: user?.id } : message));
+                            }} /> : surveyAction(pair.answer.actions) ? <SurveyAskAction key={`${user?.id}:${pair.answer.id}`} userId={user?.id} messageId={pair.answer.chatHistoryId} action={surveyAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} question={pair.question.content} initialResult={pair.answer.surveyOwnerId === user?.id ? pair.answer.surveyResult : null} /> : localManualAskEnabled && isManualAction(pair.answer.actions) &&
                               <ManualAskAction key={pair.answer.id} userId={user?.id} messageId={pair.answer.chatHistoryId} question={pair.question.content}
                                 scope={manualScopeFor(pair.answer.actions, pair.answer.manualScope ?? readManualContext(user?.id, pair.answer.chatHistoryId))} />}
                             isStreaming={streamingMessageId === pair.answer.id}
@@ -1507,7 +1511,7 @@ export default function AskAI() {
                 <div className="rounded-3xl border border-gray-200 bg-white p-3 flex flex-col gap-3 shadow-sm">
                   <PropertyContextNotice
                     context={propertyContext}
-                    onClear={clearPropertyContext}
+                    onClear={() => handleNewSession({ preserveInput: true })}
                   />
                   <div className="relative w-full">
                     <input
