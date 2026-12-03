@@ -808,17 +808,17 @@ export default function AskAI() {
     try {
       const selected = localManualAskEnabled && readManualContext(user?.id);
       const homeId = propertyContext?.id || selected?.homeId;
-      const refersToWasher = /\b(?:washers?|washing machines?)\b/i.test(input);
       const manualScope = {
         homeId,
-        itemId: refersToWasher && String(homeId) === String(selected?.homeId) ? selected?.itemId : null
+        itemId: String(homeId) === String(selected?.homeId) ? selected?.itemId : null
       };
       const result = await askAIChat(
         input,
         currentSessionId,
         searchWeb,
         false,
-        propertyContext?.id || null
+        homeId || null,
+        manualScope.itemId || null
       );
       if (activeAnswerRef.current !== questionId) return;
 

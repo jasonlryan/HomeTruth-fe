@@ -241,7 +241,8 @@ export const askAIChat = async (
   conversationId = null,
   searchWeb = false,
   isSaved = false,
-  propertyId = null
+  propertyId = null,
+  itemId = null
 ) => {
   const res = await api.post("/api/ai_chat/chat", {
     userMessage: message,
@@ -249,6 +250,7 @@ export const askAIChat = async (
     search_web: searchWeb,
     ...(conversationId ? { conversation_id: conversationId } : {}),
     ...(propertyId ? { propertyId } : {}),
+    ...(itemId ? { itemId } : {}),
   });
   return res.data?.data;
 };
@@ -973,3 +975,5 @@ export async function quoteRequest(propertyId, taskId, action = 'read', body = {
 }
 
 export const appendItemVisit = async (homeId, itemId, payload) => (await api.post(`${itemPath(homeId)}/${itemId}/visits`, payload)).data.data;
+
+export const resolveApplianceQuestion = async (homeId, payload) => (await api.post(`${itemPath(homeId)}/assistance`, payload, {timeout:60000})).data.data;

@@ -1,120 +1,106 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getHomeItem, getHomeItems, getPropertyRecords, keepVaultManual } from "../../api/api";
-import ManufacturerManualLink from "./ManufacturerManualLink";
-import { appliancePath, savedExactManual, rememberManualContext } from "./manualAskContext";
+import { getPropertyRecords, resolveApplianceQuestion, registerManufacturerManual, saveAgentManual } from "../../api/api";
+import { appliancePath, rememberManualContext } from "./manualAskContext";
 import "./ItemJourney.css";
 
+// The API owns evidence selection, manufacturer lookup and passage verification.
 export default function ManualAskAction({ scope, userId, messageId, question = "" }) {
-  const washerIntent = /\b(?:washers?|washing machines?)\b/i.test(question);
+  const epoch=useRef(0);
   const [selection, setSelection] = useState(scope || {});
-  const homeId = selection.homeId;
-  const itemId = selection.itemId;
-  const [choices, setChoices] = useState(null);
-  const choose = useCallback(next => {
-    setSelection(next);
-    rememberManualContext(userId, next, messageId);
-    rememberManualContext(userId, next);
-  }, [userId, messageId]);
-
-  useEffect(() => {
-    if (itemId) return;
-    let active = true;
-    setChoices(null);
-    getPropertyRecords().then(async homes => {
-      const selectedHome = homes.find(home => String(home.property.id) === String(homeId));
-      if (homeId && !selectedHome) throw new Error("Home unavailable");
-      if (!homeId && homes.length === 1) {
-        if (active) choose({ homeId: homes[0].property.id });
-        return;
-      }
-      const items = homeId ? await getHomeItems(homeId) : [];
-      const washers = items.filter(item => item.record.category === "appliance" &&
-        (!washerIntent || /\b(?:washers?|washing machines?)\b/i.test(item.record.name)));
-      if (!active) return;
-      if (washerIntent && washers.length === 1) choose({ homeId, itemId: washers[0].id });
-      else setChoices({ homes, items: washers });
-    }).catch(() => { if (active) setChoices({ error: true }); });
-    return () => { active = false; };
-  }, [homeId, itemId, choose, washerIntent]);
-  const [state, setState] = useState(null);
+  const [homes, setHomes] = useState(null);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-
-  useEffect(() => {
-    setSelection({ homeId: scope?.homeId, itemId: scope?.itemId });
-    setState(null);
-    setSaveError("");
-  }, [scope?.homeId, scope?.itemId, userId]);
-
-  useEffect(() => {
-    if (!homeId || !itemId) return;
-    let active = true;
-    setState(null);
-    Promise.all([getHomeItem(homeId, itemId), getPropertyRecords()]).then(([item, homes]) => {
-      const home = homes.find(record => String(record.property.id) === String(homeId));
-      if (active) setState({ item, canManage: ["manage", "admin"].includes(home?.relationship?.permissionLevel) });
-    }).catch(() => {
-      if (active) setState({ error: true });
-    });
-    return () => { active = false; };
-  }, [homeId, itemId, retry, userId]);
-
-  if (!itemId) return <section className="journey item-agent mt-3" aria-label="Choose your appliance">
-    {!choices && <p role="status">Checking your home’s appliances…</p>}
-    {choices?.error && <p role="alert">Your appliances couldn’t be loaded. <Link to={appliancePath(homeId)}>Open equipment</Link> to check access.</p>}
-    {choices && !choices.error && (!homeId ? <>
-      <p>Which home is the appliance in?</p>
-      {choices.homes.map(home => <button type="button" className="journey-button" key={home.property.id}
-        onClick={() => choose({ homeId: home.property.id })}>{home.currentAddress?.addressLine1 || `Home ${home.property.id}`}</button>)}
-      {!choices.homes.length && <Link to="/property-profile">Add your home record</Link>}
-    </> : <>
-      <p>{choices.items.length ? "Which appliance needs a manual?" : "No matching appliance is recorded for this home yet."}</p>
-      {choices.items.map(item => <button type="button" className="journey-button" key={item.id}
-        onClick={() => choose({ homeId, itemId: item.id })}>{[item.record.name, item.record.room, item.record.identity.brand, item.record.identity.model || "Model unknown"].filter(Boolean).join(" · ")}</button>)}
-      <Link to={appliancePath(homeId)} className="journey-link">Add or identify an appliance</Link>
-    </>)}
-  </section>;
-  if (!state) return <p className="mt-2" role="status">Checking Vault for the exact model…</p>;
-  if (state.error) return <p className="mt-2" role="alert">I couldn’t check Vault. <button type="button" className="journey-link" onClick={() => setRetry(n => n + 1)}>Try again</button> or <Link className="journey-link" to={appliancePath(homeId)}>choose another appliance</Link>.</p>;
-
-  const { item, canManage } = state;
-  const { brand, model } = item.record.identity;
-  const hasBoschModel = brand?.trim().toLowerCase() === "bosch" && /^[a-z0-9]{3,32}$/i.test(model?.trim() || "");
-  const attached = savedExactManual(item);
-  const inVault = attached || item.vaultManual;
-  async function keepManual() {
-    setSaving(true);
-    setSaveError("");
-    try {
-      const updated = await keepVaultManual(homeId, itemId, {
-        documentId: inVault.documentId,
-        itemVersion: item.version
-      });
-      setState({ item: updated, canManage });
-    } catch {
-      setSaveError("The manual couldn’t be attached. Reload the Vault match and try again.");
-    } finally {
-      setSaving(false);
-    }
+  const [saved, setSaved] = useState(false);
+  const [searchConfirmation, setSearchConfirmation] = useState(null);
+  const homeId=selection.homeId, itemId=selection.itemId;
+  function choose(next) {
+    setSearchConfirmation(null);
+    setSelection(next);
+    rememberManualContext(userId,next,messageId);
+    rememberManualContext(userId,next);
   }
-
-  return <section className="journey item-agent mt-3" aria-label="Washing machine manual">
-    <p>{item.record.name}{brand && model && ` · ${brand} ${model}`}</p>
-    {inVault ? <>
-      <p role="status">{attached ? "This manual is already saved with your appliance." : "I found the exact model’s manual in Vault."}</p>
-      <div className="journey-actions">
-        <Link className="journey-link" to={`/documents?preview=${inVault.documentId}`}>{attached ? "Open saved manual" : "Open Vault copy"}</Link>
-        {!attached && canManage && <button type="button" className="journey-button" disabled={saving} onClick={keepManual}>Keep with this appliance</button>}
-      </div>
-    </> : <>
-      {brand && model && <p>Vault has no manual for this exact model.</p>}
-      {hasBoschModel
-        ? <ManufacturerManualLink key={`${homeId}/${itemId}/${item.version}`} homeId={homeId} item={item} canManage={canManage} />
-        : <p>Open the appliance record to check its make and model or use the available manual options.</p>}
+  useEffect(() => {
+    epoch.current++;setSaving(false);
+    setSelection({homeId:scope?.homeId,itemId:scope?.itemId});
+    setResult(null);setError("");setSaved(false);setSearchConfirmation(null);
+  },[scope?.homeId,scope?.itemId,userId,question]);
+  useEffect(() => {
+    let active=true;
+    setResult(null);setError("");setSaved(false);
+    getPropertyRecords().then(async available => {
+      if(!active)return;
+      setHomes(available);
+      if(!homeId) {
+        if(available.length===1) setSelection({homeId:available[0].property.id});
+        return;
+      }
+      if(!available.some(home=>String(home.property.id)===String(homeId))) throw new Error('Home unavailable');
+      const response=await resolveApplianceQuestion(homeId,{question,...(itemId?{itemId:Number(itemId)}:{}),...(searchConfirmation?.homeId===homeId&&searchConfirmation?.itemId===Number(itemId)&&searchConfirmation?.question===question?{searchConfirmation:searchConfirmation.value}:{})});
+      if(active) {
+        setResult(response);
+        if(response.itemId) {
+          const resolvedScope={homeId,itemId:response.itemId};
+          rememberManualContext(userId,resolvedScope,messageId);
+          rememberManualContext(userId,resolvedScope);
+        }
+      }
+    }).catch(failure => {
+      if(active) {
+        if(failure.response?.status===409)setSearchConfirmation(null);
+        setError("I couldn’t verify an answer from the appliance’s evidence. Your records have not been changed.");
+      }
+    });
+    return()=>{active=false;};
+  },[homeId,itemId,userId,messageId,question,retry,searchConfirmation]);
+  async function keepReference() {
+    const currentEpoch=epoch.current;
+    setSaving(true);setError("");
+    try {
+      const response=result.saveManual
+        ? await saveAgentManual(homeId,result.itemId,result.saveManual.runId,result.saveManual.candidateIndex)
+        : await registerManufacturerManual(homeId,result.itemId,{confirmed:true,...result.saveReference});
+      if(result.saveManual?response?.status!=='saved':!response?.registered)throw new Error();
+      if(epoch.current===currentEpoch)setSaved(true);
+    } catch {if(epoch.current===currentEpoch)setError("The reference couldn’t be saved. Check the current appliance before trying again.");}
+    finally{if(epoch.current===currentEpoch)setSaving(false);}
+  }
+  if(!homeId && homes) return <section className="journey item-agent mt-3" aria-label="Choose your home">
+    <p>Which home is the appliance in?</p>
+    {homes.map(home=><button className="journey-button" key={home.property.id} type="button" onClick={()=>choose({homeId:home.property.id})}>{home.currentAddress?.addressLine1 || `Home ${home.property.id}`}</button>)}
+    {!homes.length&&<Link to="/property-profile">Add your home record</Link>}
+  </section>;
+  return <section className="journey item-agent mt-3" aria-label="Appliance assistance">
+    {!result&&!error&&<p role="status">Checking your appliance’s evidence and relevant operating instructions…</p>}
+    {error&&<p role="alert">{error} <button type="button" className="journey-link" onClick={()=>setRetry(n=>n+1)}>Try again</button></p>}
+    {result?.status==='choose_item'&&<>
+      <p>Which appliance is your question about?</p>
+      {result.choices.map(item=><button className="journey-button" type="button" key={item.id} onClick={()=>choose({homeId,itemId:item.id})}>{[item.name,item.room,item.identity.brand,item.identity.model||"Model unknown"].filter(Boolean).join(' · ')}</button>)}
+      {!result.choices.length&&<p>No matching appliance is recorded for this home yet.</p>}
+      <Link className="journey-link" to={appliancePath(homeId)}>Add or identify an appliance</Link>
     </>}
-    {saveError && <p role="alert">{saveError} <button className="journey-link" type="button" onClick={() => { setSaveError(""); setRetry(n => n + 1); }}>Reload Vault match</button></p>}
-    <Link className="journey-link" to={appliancePath(homeId, itemId)}>Open appliance record</Link>
+    {result?.status==='needs_identity'&&<p>The full make and model for {result.name} are missing. <Link className="journey-link" target="_blank" rel="noreferrer" to={appliancePath(homeId,result.itemId)}>Confirm the appliance identity in a new tab</Link> so its instructions can be checked. <button type="button" className="journey-link" onClick={()=>setRetry(n=>n+1)}>Continue with confirmed details</button></p>}
+    {result?.status==='needs_search_confirmation'&&<button type="button" className="journey-button" onClick={()=>{
+      if(!itemId)choose({homeId,itemId:result.itemId});
+      setSearchConfirmation({homeId,itemId:result.itemId,question,value:{confirmed:true,itemVersion:result.itemVersion,requestKey:crypto.randomUUID()}});
+    }}>Search official sources for {result.identity?.brand} {result.identity?.model}</button>}
+    {result?.identity&&<p>{result.name} · {result.identity.brand} {result.identity.model}</p>}
+    {result?.notice&&<p role="status">{result.notice}</p>}
+    {result?.answer?.statements?.map((statement,index)=><article key={index}>
+      <p>{statement.heading || "From the operating instructions"}{statement.page?`, starting at page ${statement.page}`:''}:</p>
+      {statement.answer&&<p>{statement.answer}</p>}
+      <blockquote style={{whiteSpace:'pre-wrap'}}>{statement.quote}</blockquote>
+    </article>)}
+    {result?.answer?.limitations&&<p>{result.answer.limitations}</p>}
+    {result?.source&&<p className="journey-note">Source: {result.source.title}. {result.source.edition||'Edition unknown'}; latest edition unverified.
+      {result.source.documentId?<Link className="journey-link" to={`/documents?preview=${result.source.documentId}`}>Open saved manual</Link>:<>
+        <a className="journey-link" href={result.source.manualUrl} target="_blank" rel="noreferrer">View source manual</a>{' '}
+        <a className="journey-link" href={result.source.sourceUrl} target="_blank" rel="noreferrer">Official model association</a>
+      </>}
+    </p>}
+    {(result?.saveReference||result?.saveManual)&&!saved&&<button type="button" className="journey-button" disabled={saving} onClick={keepReference}>{result.saveManual?'Save manual to Vault':'Keep manual reference with this appliance'}</button>}
+    {saved&&<p role="status">{result.saveManual?'Manual saved with this appliance. Check its indexing status in Vault.':'Manual reference saved. The PDF remains with the manufacturer.'}</p>}
   </section>;
 }

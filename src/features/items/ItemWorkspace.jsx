@@ -146,8 +146,8 @@ export default function ItemWorkspace({
       if (!active) return;
       if (itemId) {
         if (localManualAskEnabled) {
-          const isWasher = result.record.category === "appliance" && /\b(?:washers?|washing machines?)\b/i.test(result.record.name);
-          rememberManualContext(owner, { homeId, itemId: isWasher ? itemId : null });
+          const isAppliance = result.record.category === "appliance";
+          rememberManualContext(owner, { homeId, itemId: isAppliance ? itemId : null });
         }
         setItem(result);
       } else setItems(result);
