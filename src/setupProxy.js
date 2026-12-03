@@ -45,10 +45,25 @@ module.exports = app => {
     if (process.env.REACT_APP_HOMEOWNER_DEMO === "true" &&
         process.env.HOMETRUTH_LOCAL_MAYA_EMAIL === "maya.demo@example.invalid" &&
         process.env.HOMETRUTH_LOCAL_MAYA_PASSWORD) {
-      serveLocalMayaLogin(app, {
+      serveLocalCustomerLogin(app, {
+        name: "maya",
         email: process.env.HOMETRUTH_LOCAL_MAYA_EMAIL,
-        password: process.env.HOMETRUTH_LOCAL_MAYA_PASSWORD,
+        getPassword: () => process.env.HOMETRUTH_LOCAL_MAYA_PASSWORD,
         core, port,
+      });
+    }
+    const analystFixture = process.env.HOMETRUTH_LOCAL_PARTNER_EVIDENCE_FILE;
+    if (process.env.REACT_APP_LOCAL_ANALYST_LOGIN === "true" && analystFixture) {
+      const email = "analyst.evidence.demo@example.invalid";
+      serveLocalCustomerLogin(app, {
+        name: "analyst", core, port, email,
+        getPassword: async () => {
+          const fixture = JSON.parse(await readFile(analystFixture, "utf8"));
+          if (fixture.staff?.analyst?.email !== email || !fixture.password) {
+            throw new Error("Analyst demo fixture unavailable");
+          }
+          return fixture.password;
+        },
       });
     }
     app.use(createProxyMiddleware("/api/ai_chat", { target: ask, changeOrigin: true }));
@@ -100,27 +115,27 @@ function serveLocalAdminLogin(app, parseEnv, { core, port }) {
 }
 
 // The local demo opens the existing synthetic customer using the normal password check.
-function serveLocalMayaLogin(app, { email, password, core, port }) {
-  app.post("/_local/maya-login", async (req, res) => {
+function serveLocalCustomerLogin(app, { name, email, getPassword, core, port }) {
+  app.post(`/_local/${name}-login`, async (req, res) => {
     res.set("Cache-Control", "no-store");
-    if (!sameOriginDemoRequest(req, port, "x-hometruth-local-maya")) return res.sendStatus(403);
+    if (!sameOriginDemoRequest(req, port, `x-hometruth-local-${name}`)) return res.sendStatus(403);
 
     try {
       const response = await fetch(core + "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password: await getPassword() }),
         redirect: "error",
         signal: AbortSignal.timeout(5000)
       });
       const { data } = await response.json();
       if (!response.ok || typeof data?.token !== "string" || data?.user?.email !== email ||
           !["user", "customer"].includes(data.user.role)) {
-        return res.status(403).json({ message: "Couldn’t open the local Maya customer account." });
+        return res.status(403).json({ message: "Couldn’t open the local demo account." });
       }
       return res.json({ data: { user: data.user, token: data.token } });
     } catch {
-      return res.status(503).json({ message: "The local Maya sign-in is unavailable." });
+      return res.status(503).json({ message: "The local demo sign-in is unavailable." });
     }
   });
 }
