@@ -1,4 +1,5 @@
 import { readQuestionHandoff } from "../utils/questionHandoff";
+import HandoverAskAction, { handoverAction } from '../components/HandoverAskAction';
 import HomeAskAction, { homeAction } from '../components/HomeAskAction';
 import SurveyAskAction, { surveyAction } from "../features/surveys/SurveyAskAction";
 import GuestClaimRecovery from "../components/GuestClaimRecovery";
@@ -1477,7 +1478,7 @@ export default function AskAI() {
                             messageId={pair.answer.id}
                             onSave={() => toggleSaveQAPair(pair.id)}
                             isSaved={isQAPairSaved(pair)}
-                            action={homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
+                            action={handoverAction(pair.answer.actions) ? <HandoverAskAction action={handoverAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} /> : homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
                               if (result.propertyId) setPropertyContext({id: result.propertyId, label: home?.label || `Property ${result.propertyId}`});
                               const latest = result.chatHistory?.[result.chatHistory.length - 1];
                               setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', actions: result.actions || latest?.actions || [], homeContext: null, surveyResult: result.surveyResult, surveyOwnerId: user?.id } : message));

@@ -24,6 +24,7 @@ import FAQ from "./pages/FAQ";
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 import AskAI from "./pages/AskAI";
+import Handover from "./pages/Handover";
 import Documents from "./pages/Documents";
 import PropertyProfile from "./pages/PropertyProfile";
 import PartnerOnboarding from "./pages/PartnerOnboarding";
@@ -242,6 +243,7 @@ function App() {
             {controlCentreEnabled() && <Route path="control-centre" element={<Suspense fallback={null}><ControlCentre /></Suspense>} />}
             <Route path="welcome" element={<WelcomePage />} />
             <Route path="ask-ai" element={<AskAI />} />
+            <Route path="handover" element={<Handover />} />
             <Route path="documents" element={<Documents />} />
             <Route path="property-profile" element={<PropertyProfile />} />
             {localManualAskEnabled && <Route path="appliances" element={<Suspense fallback={null}><LocalApplianceWorkspace /></Suspense>} />}

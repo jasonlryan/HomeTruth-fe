@@ -254,3 +254,22 @@ text in names and excerpts.
 
 The ledger sums recorded amounts by payment state. The anchoring control changes
 the display in the current browser only and sends no transaction.
+
+### Selective home handover (KAN-55)
+
+The authenticated `/handover?propertyId=…` surface uses the backend's current
+recipient policy for previews, acceptance, statement reads and document opens.
+A scoped Ask instruction carries its statement and known recipient into this
+surface. Work and care can be selected independently; cost and document fields
+start off. Selecting a document requires specific controller/onward-sharing
+and third-party review authority, and releases the full file contents.
+
+For the separately seeded local rehearsal, keep the existing loopback demo
+flags enabled and set the server-only `HOMETRUTH_LOCAL_BUYER_PASSWORD` to the
+backend seed's `BUYER_PASSWORD`. `/demo?as=handover-buyer&returnTo=%2Fhandover%3FpropertyId%3D1001`
+opens `incoming.demo@example.invalid` through the normal password check.
+`/demo?returnTo=%2Fask-ai%3FpropertyId%3D1001` opens Maya's Ask flow. The demo
+shortcuts create sessions only; they grant no property, statement or file access.
+A pending offer reveals no contents, and an accepted receipt rechecks current
+access when reopened, on focus, and while visible. Withdrawn grants expose only
+the minimal receipt. These are local checks, not a hosted deployment.

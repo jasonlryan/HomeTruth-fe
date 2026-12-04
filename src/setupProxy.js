@@ -53,6 +53,14 @@ module.exports = app => {
         core, port,
       });
     }
+    if (process.env.REACT_APP_HOMEOWNER_DEMO === "true" &&
+        process.env.HOMETRUTH_LOCAL_BUYER_PASSWORD) {
+      serveLocalCustomerLogin(app, {
+        name: "handover-buyer", email: "incoming.demo@example.invalid",
+        getPassword: () => process.env.HOMETRUTH_LOCAL_BUYER_PASSWORD,
+        core, port,
+      });
+    }
     const partnerFixture = process.env.HOMETRUTH_LOCAL_PARTNER_EVIDENCE_FILE;
     for (const { name, email } of partnerAccounts) {
       const enabled = name === "analyst"
