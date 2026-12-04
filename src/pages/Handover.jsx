@@ -772,8 +772,15 @@ export function HomeHandover({
   const [withdrawing, setWithdrawing] = useState(null);
   const withdrawalKeys = useRef(new Map());
   const incoming =
-    current.data?.offers?.filter((offer) => same(offer.recipientId, userId)) ||
-    [];
+    current.data?.offers
+      ?.filter((offer) => same(offer.recipientId, userId))
+      .sort((first, second) => {
+        const priority = { pending: 0, accepted: 1 };
+        return (
+          (priority[first.status] ?? 2) - (priority[second.status] ?? 2) ||
+          Number(second.id) - Number(first.id)
+        );
+      }) || [];
   async function withdraw(id) {
     if (withdrawing) return;
     setWithdrawing(id);

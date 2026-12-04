@@ -425,3 +425,25 @@ test("co-owner approval binds the exact revision to the chosen recipient", async
     ),
   );
 });
+
+test("current incoming offers appear before historical withdrawn receipts", async () => {
+  getHandoverWorkspace.mockResolvedValue({
+    canManage: false,
+    offers: [
+      { id: 1, recipientId: 2, status: "withdrawn" },
+      { id: 7, recipientId: 2, status: "accepted" },
+    ],
+  });
+  readHandoverOffer.mockImplementation((propertyId, id) =>
+    Promise.resolve({
+      id,
+      status: id === 7 ? "accepted" : "withdrawn",
+      fields: id === 7 ? [work] : [],
+    }),
+  );
+  render(<HomeHandover propertyId={1} userId={2} />);
+  await screen.findByText("Gutter repaired");
+  const receipts = screen.getAllByLabelText("Incoming home handover");
+  expect(receipts[0]).toHaveTextContent("Gutter repaired");
+  expect(receipts[1]).toHaveTextContent("withdrawn");
+});
