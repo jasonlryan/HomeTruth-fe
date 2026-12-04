@@ -1004,26 +1004,107 @@ export const resumeHomeQuestion = async (question, chatHistoryId, conversationId
 
 
 // Handover responses are always read under the current authenticated identity.
-const handoverPath = propertyId => `/api/property-records/${encodeURIComponent(propertyId)}/handover`;
-export async function getHandoverWorkspace(propertyId, signal) {
-  return (await api.get(`${handoverPath(propertyId)}/workspace`, { signal })).data.data;
+const handoverPath = (propertyId) =>
+  `/api/property-records/${encodeURIComponent(propertyId)}/handover`;
+export async function getHandoverWorkspace(
+  propertyId,
+  signal,
+  recipientUserId,
+) {
+  return (
+    await api.get(`${handoverPath(propertyId)}/workspace`, {
+      signal,
+      params: recipientUserId ? { recipientUserId } : undefined,
+    })
+  ).data.data;
 }
 export async function previewHandover(propertyId, selection, signal) {
-  return (await api.post(`${handoverPath(propertyId)}/preview`, selection, { signal })).data.data;
+  return (
+    await api.post(`${handoverPath(propertyId)}/preview`, selection, { signal })
+  ).data.data;
 }
 export async function createHandoverOffer(propertyId, selection) {
-  return (await api.post(`${handoverPath(propertyId)}/offers`, selection)).data.data;
+  return (await api.post(`${handoverPath(propertyId)}/offers`, selection)).data
+    .data;
 }
 export async function readHandoverOffer(propertyId, offerId, signal) {
-  return (await api.get(`${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/read`, { signal })).data.data;
+  return (
+    await api.get(
+      `${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/read`,
+      { signal },
+    )
+  ).data.data;
 }
 export async function acceptHandoverOffer(propertyId, offerId, idempotencyKey) {
-  return (await api.post(`${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/accept`, { idempotencyKey })).data.data;
+  return (
+    await api.post(
+      `${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/accept`,
+      { idempotencyKey },
+    )
+  ).data.data;
 }
-export async function withdrawHandoverOffer(propertyId, offerId, idempotencyKey) {
-  return (await api.post(`${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/withdraw`, { idempotencyKey })).data.data;
+export async function withdrawHandoverOffer(
+  propertyId,
+  offerId,
+  idempotencyKey,
+) {
+  return (
+    await api.post(
+      `${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/withdraw`,
+      { idempotencyKey },
+    )
+  ).data.data;
 }
 
 export async function downloadHandoverDocument(propertyId, offerId, fieldId) {
-  return (await api.get(`${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/documents/${encodeURIComponent(fieldId)}`, { responseType: 'blob' })).data;
+  return (
+    await api.get(
+      `${handoverPath(propertyId)}/offers/${encodeURIComponent(offerId)}/documents/${encodeURIComponent(fieldId)}`,
+      { responseType: "blob" },
+    )
+  ).data;
+}
+export async function authoriseOwnHandover(propertyId, idempotencyKey) {
+  return (
+    await api.post(`${handoverPath(propertyId)}/authority`, {
+      idempotencyKey,
+      purpose: "home_handover",
+      scope: "own_attestation",
+      acknowledge: true,
+    })
+  ).data.data;
+}
+export async function releaseHandoverDocument(
+  propertyId,
+  fieldId,
+  recipientUserId,
+  idempotencyKey,
+) {
+  return (
+    await api.post(
+      `${handoverPath(propertyId)}/fields/${encodeURIComponent(fieldId)}/release`,
+      {
+        idempotencyKey,
+        recipientUserId,
+        purpose: "home_handover",
+        controller: true,
+        onwardAuthority: true,
+        thirdPartyReviewed: true,
+      },
+    )
+  ).data.data;
+}
+
+export async function approveHandoverField(
+  propertyId,
+  fieldId,
+  recipientUserId,
+  idempotencyKey,
+) {
+  return (
+    await api.post(
+      `${handoverPath(propertyId)}/fields/${encodeURIComponent(fieldId)}/approve`,
+      { idempotencyKey, recipientUserId, purpose: "home_handover" },
+    )
+  ).data.data;
 }

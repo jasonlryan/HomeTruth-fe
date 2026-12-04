@@ -1,4 +1,5 @@
 import { readQuestionHandoff } from "../utils/questionHandoff";
+import HandoverAskAction, { handoverAction } from '../components/HandoverAskAction';
 import HomeAskAction, { homeAction } from '../components/HomeAskAction';
 import SurveyAskAction, { surveyAction } from "../features/surveys/SurveyAskAction";
 import GuestClaimRecovery from "../components/GuestClaimRecovery";
@@ -7,7 +8,7 @@ import ManualAskAction from "../features/items/ManualAskAction";
 import { isManualAction, manualScopeFor, localManualAskEnabled, readManualContext, rememberManualContext } from "../features/items/manualAskContext";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import PageTitle from "../components/PageTitle";
@@ -1477,16 +1478,7 @@ export default function AskAI() {
                             messageId={pair.answer.id}
                             onSave={() => toggleSaveQAPair(pair.id)}
                             isSaved={isQAPairSaved(pair)}
-                            action={pair.answer.actions?.some(action => action?.actionId === 'review_home_handover') ? (() => {
-                              const action = pair.answer.actions.find(value => value?.actionId === 'review_home_handover');
-                              const propertyId = Number(action.propertyId || propertyContext?.id);
-                              if (!Number.isSafeInteger(propertyId) || propertyId <= 0) return null;
-                              const params = new URLSearchParams({ propertyId });
-                              if (action.statementId) params.set('statementId', action.statementId);
-                              if (action.recipientUserId) params.set('recipientUserId', action.recipientUserId);
-                              if (action.requireStatementSelection) { params.set('chooseStatement', '1'); params.set('statementIds', (action.statementIds || []).join(',')); }
-                              return <Link className="ht-workspace-link" to={`/handover?${params}`}>Review selected home handover</Link>;
-                            })() : homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
+                            action={handoverAction(pair.answer.actions) ? <HandoverAskAction action={handoverAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} /> : homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
                               if (result.propertyId) setPropertyContext({id: result.propertyId, label: home?.label || `Property ${result.propertyId}`});
                               const latest = result.chatHistory?.[result.chatHistory.length - 1];
                               setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', actions: result.actions || latest?.actions || [], homeContext: null, surveyResult: result.surveyResult, surveyOwnerId: user?.id } : message));
