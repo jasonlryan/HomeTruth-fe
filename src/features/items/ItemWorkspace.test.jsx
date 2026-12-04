@@ -367,7 +367,7 @@ for (const source of [{title:'Saved manual',documentId:9},{title:'Official manua
   fireEvent.change(input,{target:{value:question}});
   fireEvent.click(screen.getByRole('button',{name:'Check operating instructions'}));
   expect(await screen.findByText('Remove and rinse the drawer.')).toBeVisible();
-  expect(api.resolveApplianceQuestion).toHaveBeenCalledWith(42,{question,itemId:7});
+  expect(api.resolveApplianceQuestion).toHaveBeenCalledWith(42,{question,itemId:7,itemSelection:'explicit'});
   expect(api.askItemAI).not.toHaveBeenCalled();
  });
 }

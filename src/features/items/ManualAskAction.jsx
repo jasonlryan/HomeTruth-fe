@@ -4,6 +4,8 @@ import { getPropertyRecords, resolveApplianceQuestion, registerManufacturerManua
 import { appliancePath, rememberManualContext } from "./manualAskContext";
 import "./ItemJourney.css";
 
+const selectionKind = scope => scope?.selection === "resolved" ? "explicit" : scope?.itemSelection || "explicit";
+
 // The API owns evidence selection, manufacturer lookup and passage verification.
 export default function ManualAskAction({ scope, userId, messageId, question = "" }) {
   const epoch=useRef(0);
@@ -21,21 +23,22 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
   const homeId=selection.homeId, itemId=selection.itemId;
   selected.current=selection;
   function choose(next) {
+    next = {...next, itemSelection: next.itemId ? "explicit" : "context"};
     setSearchConfirmation(null);
     setSelection(next);
     rememberManualContext(userId,next,messageId);
-    rememberManualContext(userId,next);
+    rememberManualContext(userId,{homeId:next.homeId});
   }
   useEffect(() => {
     const changedContext=context.current.userId!==userId || context.current.question!==question;
     context.current={userId,question};
     // The parent rehydrates our persisted clarification on its next render.
     // An identical echo must not erase a result without starting a new lookup.
-    if(!changedContext && selected.current.homeId===scope?.homeId && selected.current.itemId===scope?.itemId)return;
+    if(!changedContext && selected.current.homeId===scope?.homeId && selected.current.itemId===scope?.itemId && selectionKind(selected.current)===selectionKind(scope))return;
     epoch.current++;setSaving(false);
-    setSelection({homeId:scope?.homeId,itemId:scope?.itemId});
+    setSelection({homeId:scope?.homeId,itemId:scope?.itemId,itemSelection:selectionKind(scope)});
     setResult(null);setError("");setSaved(false);setReloadRequired(false);setSearchConfirmation(null);
-  },[scope?.homeId,scope?.itemId,userId,question]);
+  },[scope?.homeId,scope?.itemId,scope?.itemSelection,scope?.selection,userId,question]);
   useEffect(() => {
     let active=true;
     setResult(null);setError("");setSaved(false);setReloadRequired(false);
@@ -47,13 +50,13 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
         return;
       }
       if(!available.some(home=>String(home.property.id)===String(homeId))) throw new Error('Home unavailable');
-      const response=await resolveApplianceQuestion(homeId,{question,...(messageId?{chatHistoryId:messageId}:{}),...(itemId?{itemId:Number(itemId)}:{}),...(searchConfirmation?.homeId===homeId&&searchConfirmation?.itemId===Number(itemId)&&searchConfirmation?.question===question?{searchConfirmation:searchConfirmation.value}:{})});
+      const response=await resolveApplianceQuestion(homeId,{question,...(messageId?{chatHistoryId:messageId}:{}),...(itemId?{itemId:Number(itemId),itemSelection:selectionKind(selection)}:{}),...(searchConfirmation?.homeId===homeId&&searchConfirmation?.itemId===Number(itemId)&&searchConfirmation?.question===question?{searchConfirmation:searchConfirmation.value}:{})});
       if(active) {
         setResult(response);
         if(response.itemId) {
-          const resolvedScope={homeId,itemId:response.itemId};
+          const resolvedScope={homeId,itemId:response.itemId,itemSelection:"explicit"};
           rememberManualContext(userId,resolvedScope,messageId);
-          rememberManualContext(userId,resolvedScope);
+          rememberManualContext(userId,{homeId});
         }
       }
     }).catch(failure => {
@@ -66,7 +69,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
       }
     });
     return()=>{active=false;};
-  },[homeId,itemId,userId,messageId,question,retry,searchConfirmation]);
+  },[homeId,itemId,selection.itemSelection,userId,messageId,question,retry,searchConfirmation]);
   async function keepReference() {
     const currentEpoch=epoch.current;
     setSaving(true);setError("");

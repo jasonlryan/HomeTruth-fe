@@ -9,7 +9,7 @@ beforeEach(()=>{jest.resetAllMocks();getPropertyRecords.mockResolvedValue([{prop
 test('automatically answers original appliance question without manufacturer/check/save controls',async()=>{
  render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}} />);
  expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
- expect(resolveApplianceQuestion).toHaveBeenCalledWith(8,{question,itemId:2});
+ expect(resolveApplianceQuestion).toHaveBeenCalledWith(8,{question,itemId:2,itemSelection:'explicit'});
  expect(screen.queryByRole('button',{name:'Check Bosch for free'})).toBeNull();
  expect(registerManufacturerManual).not.toHaveBeenCalled();
 });
@@ -18,8 +18,8 @@ test('genuine item clarification preserves exact original question and continues
  render(<ManualAskAction question={question} scope={{homeId:8}} userId={7} messageId={20}/>);
  fireEvent.click(await screen.findByRole('button',{name:'Utility washer · Bosch · W100'}));
  expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
- expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,chatHistoryId:20,itemId:2});
- expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:20'))).toEqual({homeId:8,itemId:2});
+ expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,chatHistoryId:20,itemId:2,itemSelection:'explicit'});
+ expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:20'))).toEqual({homeId:8,itemId:2,itemSelection:'explicit'});
 });
 test('saving a reference remains a separate explicit decision after answer',async()=>{
  resolveApplianceQuestion.mockResolvedValue({...result,saveReference:{manualUrl:result.source.manualUrl,itemVersion:1}});
@@ -58,7 +58,7 @@ test('failed lookup retries the same original task without saving or retyping',a
  render(<ManualAskAction question={question} scope={{homeId:8,itemId:2}}/>);
  fireEvent.click(await screen.findByRole('button',{name:'Try again'}));
  expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
- expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,itemId:2});
+ expect(resolveApplianceQuestion).toHaveBeenLastCalledWith(8,{question,itemId:2,itemSelection:'explicit'});
  expect(registerManufacturerManual).not.toHaveBeenCalled();
 });
 
@@ -73,7 +73,7 @@ test('enabled specialist fallback requires scoped explicit consent and retries t
  fireEvent.click(confirm);
  fireEvent.click(await screen.findByRole('button',{name:'Try again'}));
  expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
- const expected={question,itemId:2,searchConfirmation:{confirmed:true,itemVersion:1,requestKey:'11111111-1111-4111-8111-111111111111'}};
+ const expected={question,itemId:2,itemSelection:'explicit',searchConfirmation:{confirmed:true,itemVersion:1,requestKey:'11111111-1111-4111-8111-111111111111'}};
  expect(resolveApplianceQuestion).toHaveBeenNthCalledWith(2,8,expected);
  expect(resolveApplianceQuestion).toHaveBeenNthCalledWith(3,8,expected);
 });
@@ -81,8 +81,8 @@ test('enabled specialist fallback requires scoped explicit consent and retries t
 test('server-resolved sole appliance persists scope for subsequent questions and history',async()=>{
  render(<ManualAskAction question={question} scope={{homeId:8}} userId={7} messageId={30}/>);
  expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
- expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:selected'))).toEqual({homeId:8,itemId:2});
- expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:30'))).toEqual({homeId:8,itemId:2});
+ expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:selected'))).toEqual({homeId:8});
+ expect(JSON.parse(sessionStorage.getItem('ht-manual-context:7:30'))).toEqual({homeId:8,itemId:2,itemSelection:'explicit'});
  expect(resolveApplianceQuestion).toHaveBeenCalledTimes(1);
 });
 
@@ -92,7 +92,7 @@ test('replayed action scope retains clarified item without browser storage',asyn
  const actions=[{actionId:'find_appliance_manual',homeId:8,itemId:2}];
  render(<ManualAskAction question={question} userId={7} messageId={20} scope={manualScopeFor(actions,null)}/>);
  expect(await screen.findByText(/1. Pull out the detergent drawer/)).toBeVisible();
- expect(resolveApplianceQuestion).toHaveBeenCalledWith(8,{question,chatHistoryId:20,itemId:2});
+ expect(resolveApplianceQuestion).toHaveBeenCalledWith(8,{question,chatHistoryId:20,itemId:2,itemSelection:'explicit'});
  expect(manualScopeFor([{actionId:'find_appliance_manual',homeId:8}],{homeId:8,itemId:2}).itemId).toBe(2);
  expect(manualScopeFor([{actionId:'find_appliance_manual',homeId:9}],{homeId:8,itemId:2}).itemId).toBeUndefined();
 });
@@ -121,4 +121,18 @@ test('parent echo of the clarified scope preserves the verified answer', async (
  expect(screen.getByText(/1. Pull out the detergent drawer/)).toBeVisible();
  expect(screen.queryByText(/Checking your appliance/)).toBeNull();
  expect(resolveApplianceQuestion).toHaveBeenCalledTimes(2);
+});
+
+test('remembered fallback stays a context hint until a genuine picker choice', async () => {
+ resolveApplianceQuestion.mockResolvedValueOnce({status:'choose_item',question,choices:[{id:3,name:'Kitchen washer',identity:{brand:'Bosch',model:'W100'}}]});
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2,itemSelection:'context'}} userId={7} messageId={40}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Kitchen washer · Bosch · W100'}));
+ await screen.findByText(/1. Pull out the detergent drawer/);
+ expect(resolveApplianceQuestion.mock.calls[0][1]).toMatchObject({itemId:2,itemSelection:'context'});
+ expect(resolveApplianceQuestion.mock.calls[1][1]).toMatchObject({itemId:3,itemSelection:'explicit'});
+});
+test('a resolved persisted turn replays its locked selection explicitly',async()=>{
+ render(<ManualAskAction question={question} scope={{homeId:8,itemId:2,itemSelection:'context',selection:'resolved'}}/>);
+ await screen.findByText(/1. Pull out the detergent drawer/);
+ expect(resolveApplianceQuestion.mock.calls[0][1]).toMatchObject({itemId:2,itemSelection:'explicit'});
 });

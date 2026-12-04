@@ -5,7 +5,7 @@ import SurveyAskAction, { surveyAction } from "../features/surveys/SurveyAskActi
 import GuestClaimRecovery from "../components/GuestClaimRecovery";
 import { useAuth } from "../context/AuthContext";
 import ManualAskAction from "../features/items/ManualAskAction";
-import { isManualAction, manualScopeFor, localManualAskEnabled, readManualContext, rememberManualContext } from "../features/items/manualAskContext";
+import { isManualAction, manualScopeFor, manualScopeForRequest, localManualAskEnabled, readManualContext, rememberManualContext } from "../features/items/manualAskContext";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -738,11 +738,9 @@ export default function AskAI() {
     setInput("");
 
     try {
-      const selected = localManualAskEnabled && readManualContext(user?.id);
-      const homeId = propertyContext?.id || selected?.homeId;
       const manualScope = {
-        homeId,
-        itemId: String(homeId) === String(selected?.homeId) ? selected?.itemId : null
+        ...manualScopeForRequest(user?.id, currentSessionId, messages, propertyContext?.id),
+        itemSelection: "context",
       };
       const result = await askAIChat(
         input,
@@ -1041,7 +1039,7 @@ export default function AskAI() {
     resetAnswerDelivery();
     setMessages([]);
     if (!options.preserveInput) setInput("");
-    else rememberManualContext(user?.id, null);
+    rememberManualContext(user?.id, null);
     setSaveError(null);
     setSaveSuccess(null);
     setCurrentSessionId(null);
@@ -1484,7 +1482,7 @@ export default function AskAI() {
                               setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', actions: result.actions || latest?.actions || [], homeContext: null, surveyResult: result.surveyResult, surveyOwnerId: user?.id } : message));
                             }} /> : surveyAction(pair.answer.actions) ? <SurveyAskAction key={`${user?.id}:${pair.answer.id}`} userId={user?.id} messageId={pair.answer.chatHistoryId} action={surveyAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} question={pair.question.content} initialResult={pair.answer.surveyOwnerId === user?.id ? pair.answer.surveyResult : null} /> : localManualAskEnabled && isManualAction(pair.answer.actions) &&
                               <ManualAskAction key={pair.answer.id} userId={user?.id} messageId={pair.answer.chatHistoryId} question={pair.question.content}
-                                scope={manualScopeFor(pair.answer.actions, pair.answer.manualScope ?? readManualContext(user?.id, pair.answer.chatHistoryId))} />}
+                                scope={manualScopeFor(pair.answer.actions, readManualContext(user?.id, pair.answer.chatHistoryId) ?? pair.answer.manualScope)} />}
                             isStreaming={streamingMessageId === pair.answer.id}
                             streamingText={streamingMessageId === pair.answer.id ? streamingText : ""}
                           />
