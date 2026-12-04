@@ -40,5 +40,32 @@ export const savedExactManual = item => item?.evidence?.find(evidence =>
 export function manualScopeFor(actions, fallback) {
   const action=actions?.find(value=>value.actionId === 'find_appliance_manual' && value.homeId);
   if (!action) return fallback;
-  return {...(String(action.homeId) === String(fallback?.homeId) ? fallback : {}), ...action};
+  const sameHome = String(action.homeId) === String(fallback?.homeId);
+  return {
+    ...(sameHome ? fallback : {}), ...action,
+    ...(sameHome && fallback?.itemSelection === "explicit" && action.selection !== "resolved"
+      ? {itemId: fallback.itemId, itemSelection: "explicit"} : {}),
+  };
+}
+
+// Only the current conversation may supply an implicit follow-up item. The
+// global selection is reserved for deliberate entry from the equipment view.
+export function manualScopeForRequest(userId, conversationId, messages, propertyId) {
+  let selected;
+  if (conversationId) {
+    const previous = [...messages].reverse().find(message =>
+      message.role === "assistant" && isManualAction(message.actions));
+    if (previous) {
+      const messageId = previous.chatHistoryId || previous.id;
+      selected = manualScopeFor(previous.actions,
+        readManualContext(userId, messageId) || previous.manualScope);
+    }
+  } else {
+    selected = readManualContext(userId);
+  }
+  const homeId = propertyId || selected?.homeId;
+  return {
+    homeId,
+    itemId: String(homeId) === String(selected?.homeId) ? selected?.itemId : null,
+  };
 }
