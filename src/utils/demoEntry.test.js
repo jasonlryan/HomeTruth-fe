@@ -59,3 +59,23 @@ test('Maya’s local home entry returns to the selected home and keeps admin ent
   expect(mayaHomeDestination({ ...user, email: 'other@example.invalid' })).toBeNull();
   sessionStorage.removeItem('ht-manual-context:7:selected');
 });
+
+
+test('buyer entry uses its fixed synthetic identity and normal sign-in proxy', async () => {
+  jest.spyOn(localDemo, 'isLocalDemoOrigin').mockReturnValue(true);
+  const json = jest.fn().mockResolvedValue({ data: { token: 'buyer-token', user: { id: 1002, email: 'incoming.demo@example.invalid', role: 'user' } } });
+  fetch.mockResolvedValue({ ok: true, json });
+  await expect(startDemoSession('handover-buyer')).resolves.toHaveProperty('user.id', 1002);
+  expect(fetch).toHaveBeenLastCalledWith('/_local/handover-buyer-login', { method: 'POST', headers: { 'x-hometruth-local-handover-buyer': '1' } });
+  expect(demoReturnTo('/handover?propertyId=1001')).toBe('/handover?propertyId=1001');
+  localStorage.clear();
+  json.mockResolvedValue({ data: { token: 'wrong-token', user: { id: 1001, email: 'maya.demo@example.invalid', role: 'user' } } });
+  await expect(startDemoSession('handover-buyer')).rejects.toThrow('Could not open');
+  expect(localStorage.getItem('token')).toBeNull();
+});
+
+test('unknown demo identities never issue a login request', async () => {
+  jest.spyOn(localDemo, 'isLocalDemoOrigin').mockReturnValue(true);
+  await expect(startDemoSession('admin')).rejects.toThrow('Unknown demo account');
+  expect(fetch).not.toHaveBeenCalled();
+});

@@ -14,20 +14,22 @@ export function mayaHomeDestination(user) {
 }
 
 export function demoReturnTo(path) {
-  if (!path || !/^\/(?:ask-ai|appliances|control-centre|property-profile)(?:[?#]|$)/.test(path)) return null;
+  if (!path || !/^\/(?:ask-ai|appliances|control-centre|property-profile|handover)(?:[?#]|$)/.test(path)) return null;
   return path;
 }
 
-export async function startDemoSession() {
+export async function startDemoSession(identity = "maya") {
   if (!localMayaEntry()) throw new Error('Demo entry is unavailable here.');
-  const response = await fetch('/_local/maya-login', {
+  if (!["maya", "handover-buyer"].includes(identity)) throw new Error('Unknown demo account.');
+  const expectedEmail = identity === "maya" ? 'maya.demo@example.invalid' : 'incoming.demo@example.invalid';
+  const response = await fetch(`/_local/${identity}-login`, {
     method: 'POST',
-    headers: { 'x-hometruth-local-maya': '1' },
+    headers: { [`x-hometruth-local-${identity}`]: '1' },
   });
   const body = await response.json();
   const data = body.data?.data || body.data || body;
   const { token, user } = data;
-  if (!response.ok || !token || user?.email !== 'maya.demo@example.invalid' || !['user', 'customer'].includes(user?.role)) {
+  if (!response.ok || !token || user?.email !== expectedEmail || !['user', 'customer'].includes(user?.role)) {
     throw new Error('Could not open Maya’s workspace. Check the local demo API and try again.');
   }
   localStorage.setItem('token', token);
