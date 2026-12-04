@@ -922,7 +922,14 @@ export default function Handover() {
       </header>
       {propertyId && /^[1-9]\d*$/.test(propertyId) ? (
         <HomeHandover
-          key={`${user?.id}:${propertyId}:${statementId || ""}:${recipientUserId || ""}`}
+          key={JSON.stringify([
+            user?.id,
+            propertyId,
+            statementId,
+            recipientUserId,
+            requireStatementSelection,
+            statementIds,
+          ])}
           propertyId={Number(propertyId)}
           userId={user?.id}
           statementId={statementId}
