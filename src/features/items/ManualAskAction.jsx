@@ -21,6 +21,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
   const [saved, setSaved] = useState(false);
   const [searchConfirmation, setSearchConfirmation] = useState(null);
   const homeId=selection.homeId, itemId=selection.itemId;
+  const itemSelection=selectionKind(selection), scopeItemSelection=selectionKind(scope);
   selected.current=selection;
   function choose(next) {
     next = {...next, itemSelection: next.itemId ? "explicit" : "context"};
@@ -34,11 +35,11 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
     context.current={userId,question};
     // The parent rehydrates our persisted clarification on its next render.
     // An identical echo must not erase a result without starting a new lookup.
-    if(!changedContext && selected.current.homeId===scope?.homeId && selected.current.itemId===scope?.itemId && selectionKind(selected.current)===selectionKind(scope))return;
+    if(!changedContext && selected.current.homeId===scope?.homeId && selected.current.itemId===scope?.itemId && selectionKind(selected.current)===scopeItemSelection)return;
     epoch.current++;setSaving(false);
-    setSelection({homeId:scope?.homeId,itemId:scope?.itemId,itemSelection:selectionKind(scope)});
+    setSelection({homeId:scope?.homeId,itemId:scope?.itemId,itemSelection:scopeItemSelection});
     setResult(null);setError("");setSaved(false);setReloadRequired(false);setSearchConfirmation(null);
-  },[scope?.homeId,scope?.itemId,scope?.itemSelection,scope?.selection,userId,question]);
+  },[scope?.homeId,scope?.itemId,scopeItemSelection,userId,question]);
   useEffect(() => {
     let active=true;
     setResult(null);setError("");setSaved(false);setReloadRequired(false);
@@ -50,7 +51,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
         return;
       }
       if(!available.some(home=>String(home.property.id)===String(homeId))) throw new Error('Home unavailable');
-      const response=await resolveApplianceQuestion(homeId,{question,...(messageId?{chatHistoryId:messageId}:{}),...(itemId?{itemId:Number(itemId),itemSelection:selectionKind(selection)}:{}),...(searchConfirmation?.homeId===homeId&&searchConfirmation?.itemId===Number(itemId)&&searchConfirmation?.question===question?{searchConfirmation:searchConfirmation.value}:{})});
+      const response=await resolveApplianceQuestion(homeId,{question,...(messageId?{chatHistoryId:messageId}:{}),...(itemId?{itemId:Number(itemId),itemSelection}:{}),...(searchConfirmation?.homeId===homeId&&searchConfirmation?.itemId===Number(itemId)&&searchConfirmation?.question===question?{searchConfirmation:searchConfirmation.value}:{})});
       if(active) {
         setResult(response);
         if(response.itemId) {
@@ -69,7 +70,7 @@ export default function ManualAskAction({ scope, userId, messageId, question = "
       }
     });
     return()=>{active=false;};
-  },[homeId,itemId,selection.itemSelection,userId,messageId,question,retry,searchConfirmation]);
+  },[homeId,itemId,itemSelection,userId,messageId,question,retry,searchConfirmation]);
   async function keepReference() {
     const currentEpoch=epoch.current;
     setSaving(true);setError("");
