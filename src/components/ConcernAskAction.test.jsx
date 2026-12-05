@@ -48,3 +48,11 @@ test('reopening failure offers a deliberate retry, without an automatic loop', a
   expect(await screen.findByRole('button', {name: 'Damp by the kitchen'})).toBeVisible();
   expect(resumeConcernQuestion).toHaveBeenCalledTimes(2);
 });
+test('reopened answered turn re-reads its original concern and home before displaying any source', async () => {
+  const readAction = {actionId: 'read_property_concern',propertyId: 9,concernId: 3};
+  resumeConcernQuestion.mockResolvedValue({actions:[readAction],concernAccount:{status:'unavailable',sources:[]}});
+  mount({initialResult:null,action:readAction});
+  await waitFor(() => expect(resumeConcernQuestion).toHaveBeenCalledWith(question,44,'one',9,3));
+  expect(screen.queryByRole('blockquote')).toBeNull();
+  expect(screen.queryByRole('button',{name:'Damp by the kitchen'})).toBeNull();
+});
