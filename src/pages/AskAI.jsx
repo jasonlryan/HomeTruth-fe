@@ -1,3 +1,4 @@
+import ConcernAskAction, { concernAction } from '../components/ConcernAskAction';
 import { readQuestionHandoff } from "../utils/questionHandoff";
 import HandoverAskAction, { handoverAction } from '../components/HandoverAskAction';
 import HomeAskAction, { homeAction } from '../components/HomeAskAction';
@@ -95,7 +96,7 @@ function moveConversation(pane, top, frameRef) {
 // - Links open in new tab (target/rel set on <a>)
 // - No raw HTML allowed (avoids XSS)
 // - GFM enabled (lists, tables, autolink literals, etc.)
-function AssistantBubble({ text, messageId, onSave, isSaved, isStreaming = false, streamingText = "", action }) {
+function AssistantBubble({ text, messageId, onSave, isSaved, isStreaming = false, streamingText = "", action, canSave = true }) {
   const displayText = isStreaming && streamingText ? streamingText : text;
 
   return (
@@ -152,7 +153,7 @@ function AssistantBubble({ text, messageId, onSave, isSaved, isStreaming = false
       {!isStreaming && action}
 
       {/* Save button at bottom right */}
-      {!isStreaming && <div className="flex items-center justify-end mt-3 pt-2 border-t border-gray-300">
+      {!isStreaming && canSave && <div className="flex items-center justify-end mt-3 pt-2 border-t border-gray-300">
         <button
           onClick={() => onSave(messageId)}
           title={isSaved ? "Saved response" : "Save response"}
@@ -169,6 +170,13 @@ function AssistantBubble({ text, messageId, onSave, isSaved, isStreaming = false
 }
 
 export default function AskAI() {
+  const { user } = useAuth();
+  const location = useLocation();
+  const scope = getPropertyContextFromLocation(location)?.id || '';
+  return <AskConversation key={`${user?.id || 'guest'}:${scope}`} />;
+}
+
+function AskConversation() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -752,6 +760,10 @@ export default function AskAI() {
       );
       if (activeAnswerRef.current !== questionId) return;
 
+      if (result.concernAccount?.propertyId) {
+        const id = result.concernAccount.propertyId;
+        setPropertyContext(current => current?.id === id ? current : { id, label: `Property ${id}` });
+      }
       const latestHistory = result.chatHistory?.[result.chatHistory.length - 1];
       // Use the chat_history_id from backend - this is the ID we need for saving
       const chatHistoryId = latestHistory?.id || null;
@@ -786,6 +798,7 @@ export default function AskAI() {
         actions,
         manualScope,
         homeContext: result.homeContext,
+        concernResult: result.concernAccount ? result : null,
         surveyResult: result.surveyResult,
         surveyOwnerId: user?.id,
         time,
@@ -1473,13 +1486,23 @@ export default function AskAI() {
                         ) : (
                           <AssistantBubble
                             text={pair.answer.content}
+                            canSave={!pair.answer.concernResult && !concernAction(pair.answer.actions)}
                             messageId={pair.answer.id}
                             onSave={() => toggleSaveQAPair(pair.id)}
                             isSaved={isQAPairSaved(pair)}
-                            action={handoverAction(pair.answer.actions) ? <HandoverAskAction action={handoverAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} /> : homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
+                            action={concernAction(pair.answer.actions) || pair.answer.concernResult ? <ConcernAskAction userId={user?.id} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId}
+                              action={concernAction(pair.answer.actions)} question={pair.question.content} initialResult={pair.answer.concernResult}
+                              onResolved={result => {
+                                if (result.concernAccount?.propertyId) {
+                                  const id = result.concernAccount.propertyId;
+                                  setPropertyContext(current => current?.id === id ? current : { id, label: `Property ${id}` });
+                                }
+                                const latest = result.chatHistory?.[result.chatHistory.length - 1];
+                                setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', concernResult: result, actions: result.actions || latest?.actions || [] } : message));
+                              }} /> : handoverAction(pair.answer.actions) ? <HandoverAskAction action={handoverAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} /> : homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
                               if (result.propertyId) setPropertyContext({id: result.propertyId, label: home?.label || `Property ${result.propertyId}`});
                               const latest = result.chatHistory?.[result.chatHistory.length - 1];
-                              setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', actions: result.actions || latest?.actions || [], homeContext: null, surveyResult: result.surveyResult, surveyOwnerId: user?.id } : message));
+                              setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', actions: result.actions || latest?.actions || [], homeContext: null, concernResult: result.concernAccount ? result : null, surveyResult: result.surveyResult, surveyOwnerId: user?.id } : message));
                             }} /> : surveyAction(pair.answer.actions) ? <SurveyAskAction key={`${user?.id}:${pair.answer.id}`} userId={user?.id} messageId={pair.answer.chatHistoryId} action={surveyAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} question={pair.question.content} initialResult={pair.answer.surveyOwnerId === user?.id ? pair.answer.surveyResult : null} /> : localManualAskEnabled && isManualAction(pair.answer.actions) &&
                               <ManualAskAction key={pair.answer.id} userId={user?.id} messageId={pair.answer.chatHistoryId} question={pair.question.content}
                                 scope={manualScopeFor(pair.answer.actions, readManualContext(user?.id, pair.answer.chatHistoryId) ?? pair.answer.manualScope)} />}

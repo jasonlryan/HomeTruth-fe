@@ -1108,3 +1108,14 @@ export async function approveHandoverField(
     )
   ).data.data;
 }
+
+export const resumeConcernQuestion = async (question, chatHistoryId, conversationId, propertyId, concernId) => {
+  const response = await api.post('/api/ai_chat/chat', {
+    userMessage: question,
+    search_web: false,
+    concernContext: { chatHistoryId, ...(concernId ? { concernId } : {}) },
+    ...(conversationId ? { conversation_id: conversationId } : {}),
+    ...(propertyId ? { propertyId } : {}),
+  });
+  return response.data?.data;
+};
