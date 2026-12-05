@@ -70,3 +70,27 @@ test('service visits map to item JSON history and sourced reminders without inve
   expect(data.edges).toContainEqual(expect.objectContaining({ source: 'maintenance', target: 'task', label: expect.stringContaining('sourced next date') }));
   expect(data.nodes.find(node => node.id === 'task').description).toContain('not a database foreign key');
 });
+
+test('quote workflow maps existing records without claiming completed work', () => {
+  const data = diagram(ontologyHtml);
+  for (const [id, table] of [['quoterequest', 'quote_requests'], ['quotedispatch', 'quote_dispatches'], ['quotation', 'contractor_quotations']]) {
+    expect(data.nodes.find(node => node.id === id)).toEqual(expect.objectContaining({ mapping: [table], planned: false }));
+  }
+  expect(data.nodes.find(node => node.id === 'quoterequest').description).toContain('Earlier unsent drafts have no independent revision table');
+  expect(data.nodes.find(node => node.id === 'quotation').description).toContain('synthetic');
+  expect(data.nodes.find(node => node.id === 'quotation').description).toContain('only proposed work');
+  for (const [source, target] of [['quoterequest', 'property'], ['quoterequest', 'task'], ['quoterequest', 'evidence'], ['quotedispatch', 'quoterequest'], ['quotation', 'quoterequest'], ['quotation', 'quotedispatch']]) {
+    expect(data.edges).toContainEqual(expect.objectContaining({ source, target, planned: false }));
+  }
+});
+
+test('concern and reviewed association remain explicit planned concepts with access and revision limits', () => {
+  const data = diagram(ontologyHtml);
+  for (const id of ['concern', 'concernassociation']) {
+    expect(data.nodes.find(node => node.id === id)).toEqual(expect.objectContaining({ mapping: [], planned: true }));
+    expect(data.edges.filter(edge => edge.source === id || edge.target === id).every(edge => edge.planned)).toBe(true);
+  }
+  const description = data.nodes.find(node => node.id === 'concernassociation').description;
+  for (const boundary of ['exact versioned source passage', 'nonblank basis', 'expected revision', 'idempotency key', 'Disputes preserve uncertainty', 'Review history grants no source access', 'distinct from source date', 'tested scope', 'neither authorship nor independence']) expect(description).toContain(boundary);
+  expect(data.nodes.find(node => node.id === 'concern').description).toContain('No automatic grouping');
+});
