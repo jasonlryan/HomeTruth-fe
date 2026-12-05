@@ -760,6 +760,10 @@ function AskConversation() {
       );
       if (activeAnswerRef.current !== questionId) return;
 
+      if (result.concernAccount?.propertyId) {
+        const id = result.concernAccount.propertyId;
+        setPropertyContext(current => current?.id === id ? current : { id, label: `Property ${id}` });
+      }
       const latestHistory = result.chatHistory?.[result.chatHistory.length - 1];
       // Use the chat_history_id from backend - this is the ID we need for saving
       const chatHistoryId = latestHistory?.id || null;
@@ -1489,6 +1493,10 @@ function AskConversation() {
                             action={concernAction(pair.answer.actions) || pair.answer.concernResult ? <ConcernAskAction userId={user?.id} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId}
                               action={concernAction(pair.answer.actions)} question={pair.question.content} initialResult={pair.answer.concernResult}
                               onResolved={result => {
+                                if (result.concernAccount?.propertyId) {
+                                  const id = result.concernAccount.propertyId;
+                                  setPropertyContext(current => current?.id === id ? current : { id, label: `Property ${id}` });
+                                }
                                 const latest = result.chatHistory?.[result.chatHistory.length - 1];
                                 setMessages(current => current.map(message => message.role === 'assistant' && message.id === pair.answer.id ? { ...message, content: latest?.assistantReply || result.reply || '', concernResult: result, actions: result.actions || latest?.actions || [] } : message));
                               }} /> : handoverAction(pair.answer.actions) ? <HandoverAskAction action={handoverAction(pair.answer.actions)} fallbackPropertyId={propertyContext?.id} /> : homeAction(pair.answer.actions) ? <HomeAskAction key={`${user?.id}:${pair.answer.id}`} question={pair.question.content} messageId={pair.answer.chatHistoryId} conversationId={currentSessionId} initialResult={pair.answer.homeContext} onResolved={(result, home) => {
