@@ -65,7 +65,7 @@ export default function AdminOntology() {
   return (
     <section className="ht-ui ht-admin-ontology">
       <h1>HomeTruth ontology</h1>
-      <p>Explore the relationships between a home, its people, their evidence and the work they do. Local snapshot from 19 November 2026. Pilot event membership mapping rechecked on 3 December 2026.</p>
+      <p>Explore the relationships between a home, its people, their evidence and the work they do. Local snapshot from 19 November 2026. Pilot event membership mapping rechecked on 3 December 2026. Quote workflow mappings and proposed property concern evidence associations reviewed on 5 December 2026; the Database atlas remains the historical snapshot.</p>
       <nav aria-label="Ontology views">
         {views.map(({ id, label }) => (
           <button key={id} ref={el => { buttons.current[id] = el; }} className="ht-content-tab" aria-pressed={id === active}
