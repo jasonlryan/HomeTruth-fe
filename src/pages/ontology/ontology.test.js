@@ -84,11 +84,11 @@ test('quote workflow maps existing records without claiming completed work', () 
   }
 });
 
-test('concern and reviewed association remain explicit planned concepts with access and revision limits', () => {
+test('concern and reviewed association map implemented records with access and revision limits', () => {
   const data = diagram(ontologyHtml);
-  for (const id of ['concern', 'concernassociation']) {
-    expect(data.nodes.find(node => node.id === id)).toEqual(expect.objectContaining({ mapping: [], planned: true }));
-    expect(data.edges.filter(edge => edge.source === id || edge.target === id).every(edge => edge.planned)).toBe(true);
+  for (const [id, mapping] of [['concern', ['property_concerns']], ['concernassociation', ['concern_associations', 'concern_association_revisions']]]) {
+    expect(data.nodes.find(node => node.id === id)).toEqual(expect.objectContaining({ mapping, planned: false }));
+    expect(data.edges.filter(edge => edge.source === id || edge.target === id).every(edge => edge.planned === false)).toBe(true);
   }
   const description = data.nodes.find(node => node.id === 'concernassociation').description;
   for (const boundary of ['exact versioned source passage', 'nonblank basis', 'expected revision', 'idempotency key', 'Disputes preserve uncertainty', 'Review history grants no source access', 'distinct from source date', 'tested scope', 'neither authorship nor independence']) expect(description).toContain(boundary);
