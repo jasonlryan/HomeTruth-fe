@@ -13,6 +13,7 @@ function ConcernTask({ question, messageId, conversationId, action, initialResul
   const [result, setResult] = useState(initialResult || null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const alive = useRef(true), pending = useRef(false), resolved = useRef(onResolved);
   resolved.current = onResolved;
   useEffect(() => {
@@ -23,11 +24,12 @@ function ConcernTask({ question, messageId, conversationId, action, initialResul
   useEffect(() => {
     if (initialResult || !hasAction) return;
     let active = true;
+    setError('');
     resumeConcernQuestion(question, messageId, conversationId, action?.propertyId, action?.concernId)
       .then(data => { if (active) { setResult(data); resolved.current?.(data); } })
       .catch(() => { if (active) setError('I couldn’t check the evidence for this question. Try again; your original question is still here.'); });
     return () => { active = false; };
-  }, [initialResult, hasAction, question, messageId, conversationId, action?.propertyId, action?.concernId]);
+  }, [initialResult, hasAction, question, messageId, conversationId, action?.propertyId, action?.concernId, retry]);
   async function choose(concernId) {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError('');
@@ -51,6 +53,6 @@ function ConcernTask({ question, messageId, conversationId, action, initialResul
       <p className="text-sm">[{citation.citationNumber || index + 1}] Source: {citation.documentId ? <Link className="underline" to={`/documents?preview=${encodeURIComponent(citation.documentId)}`}>{citation.documentName || 'Source document'}</Link> : citation.documentName || 'Source document'}{citation.pageNumber ? `, page ${citation.pageNumber}` : ''}</p>
     </article>)}
     {busy && <p role="status">Continuing your original question…</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{error} {!result && <button type="button" className="underline" onClick={() => setRetry(value => value + 1)}>Try again</button>}</p>}
   </section>;
 }

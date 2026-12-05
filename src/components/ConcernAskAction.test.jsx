@@ -41,3 +41,10 @@ test('failed selection keeps original choices and allows retry without an invent
   expect(await screen.findByRole('alert')).toHaveTextContent('original question and home are still here');
   await waitFor(() => expect(screen.getByRole('button', {name: 'Damp by the kitchen'})).toBeEnabled());
 });
+test('reopening failure offers a deliberate retry, without an automatic loop', async () => {
+  resumeConcernQuestion.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(initialResult);
+  mount({initialResult: null});
+  fireEvent.click(await screen.findByRole('button', {name: 'Try again'}));
+  expect(await screen.findByRole('button', {name: 'Damp by the kitchen'})).toBeVisible();
+  expect(resumeConcernQuestion).toHaveBeenCalledTimes(2);
+});
