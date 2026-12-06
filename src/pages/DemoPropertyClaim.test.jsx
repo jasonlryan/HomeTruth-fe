@@ -81,7 +81,7 @@ test("pending owner has missing evidence and no access request", async () => {
     await screen.findByText("Current verified owner proof required"),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(/no property access while awaiting/),
+    screen.getByText("Your claim is waiting for review."),
   ).toBeInTheDocument();
   expect(claimRequest).toHaveBeenCalledTimes(1);
 });
