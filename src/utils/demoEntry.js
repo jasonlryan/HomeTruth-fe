@@ -1,4 +1,4 @@
-import { controlCentreEnabled, isLocalDemoOrigin } from "./localDemo";
+import { controlCentreEnabled, isLocalDemoOrigin, investorDataRoomEnabled } from "./localDemo";
 import { readManualContext } from "../features/items/manualAskContext";
 
 export function localMayaEntry() {
@@ -8,6 +8,8 @@ export function localMayaEntry() {
     isLocalDemoOrigin()
   );
 }
+
+export const localAddressLookupEnabled = () => localMayaEntry() && investorDataRoomEnabled();
 
 export function mayaHomeDestination(user) {
   if (

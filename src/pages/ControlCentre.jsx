@@ -1,3 +1,4 @@
+import { localAddressLookupEnabled } from "../utils/demoEntry";
 import QuoteRequest from '../components/QuoteRequest';
 import { localManualAskEnabled, rememberManualContext } from "../features/items/manualAskContext";
 import { useEffect, useRef, useState } from "react";
@@ -214,6 +215,7 @@ export default function ControlCentre() {
     <div className="ht-workspace-page ht-centre">
       <header className="ht-centre-header">
         <div>
+          {localAddressLookupEnabled() && <Link className="ht-workspace-link" to="/demo?to=address-lookup">Try the synthetic address lookup</Link>}
           <PageTitle>Control centre</PageTitle>
           <p className="ht-workspace-muted">Upcoming dates and follow-ups for your home.</p>
         </div>

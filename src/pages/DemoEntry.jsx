@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import {
   demoReturnTo,
   localMayaEntry,
+  localAddressLookupEnabled,
   mayaHomeDestination,
   startDemoSession,
 } from "../utils/demoEntry";
@@ -27,6 +28,10 @@ export default function DemoEntry() {
     }
     const params = new URLSearchParams(window.location.search);
     const target = params.get("to");
+    if (target === "address-lookup") {
+      navigate(localAddressLookupEnabled() ? "/demo/address-lookup" : "/login", { replace: true });
+      return;
+    }
     const explicit = demoReturnTo(params.get("returnTo"));
     startDemoSession(identity)
       .then(({ token, user }) => {
