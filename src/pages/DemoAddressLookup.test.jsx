@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import DemoAddressLookup, { AddressLookupForm, lookupDemoAddresses } from "./DemoAddressLookup";
-import { localMayaEntry } from "../utils/demoEntry";
-jest.mock("../utils/demoEntry", () => ({ localMayaEntry: jest.fn() }));
+import { localAddressLookupEnabled } from "../utils/demoEntry";
+jest.mock("../utils/demoEntry", () => ({ localAddressLookupEnabled: jest.fn() }));
 jest.mock("react-router-dom", () => ({ Navigate: ({ to }) => <p>Redirect {to}</p> }));
 const flat = { id: "flat-1", address: "Flat 1, 12 Regency Square", postcode: "BN1 2FG" };
 const response = (matches, truncated = false) => ({ ok: true, json: async () => ({ matches, truncated }) });
@@ -56,9 +56,15 @@ test("a single exact match resolves without a candidate selection button", async
 });
 
 test("disabled demo gate redirects before mounting or fetching the lookup", () => {
-  localMayaEntry.mockReturnValue(false);
+  localAddressLookupEnabled.mockReturnValue(false);
   render(<DemoAddressLookup />);
   expect(screen.getByText("Redirect /login")).toBeInTheDocument();
   expect(screen.queryByLabelText("Postcode or address")).not.toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalled();
+});
+test("enabled lookup gate renders the form without fetching before a search", () => {
+  localAddressLookupEnabled.mockReturnValue(true);
+  render(<DemoAddressLookup />);
+  expect(screen.getByLabelText("Postcode or address")).toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
 });

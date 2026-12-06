@@ -7,7 +7,7 @@ import { Button, Field } from "../components/homepage/HomeTruth";
 import AccountPage, { AccountPasswordField } from "../components/homepage/AccountPage";
 import { controlCentreEnabled, isLocalDemoOrigin } from "../utils/localDemo";
 import partnerAccounts from "../utils/localPartnerAccounts.json";
-import { demoReturnTo, localMayaEntry } from "../utils/demoEntry";
+import { demoReturnTo, localMayaEntry, localAddressLookupEnabled } from "../utils/demoEntry";
 import { getEntryPartnerInvite, HOME_RECORD_PATH, HOME_RECORD_REDIRECT } from "../utils/homeRecordEntry";
 
 function comingSoonDestination(user) {
@@ -214,7 +214,7 @@ export default function Login({ comingSoon = false }) {
       {(showLocalAdmin || showLocalMaya || showLocalAnalyst || showLocalPartnerRoles) && (
         <section className="ht-demo-accounts" aria-label="Local demo sign-in">
           <h2>Explore the demo as…</h2>
-          {showLocalMaya && <a className="ht-workspace-link" href="/demo?to=address-lookup">Try the synthetic address lookup (read-only)</a>}
+          {localAddressLookupEnabled() && <a className="ht-workspace-link" href="/demo?to=address-lookup">Try the synthetic address lookup (read-only)</a>}
           <p>Switch between synthetic accounts. Each view uses that account’s existing permissions.</p>
           {showLocalMaya && <div className="ht-demo-account-group">
             <h3>Homeowner</h3>

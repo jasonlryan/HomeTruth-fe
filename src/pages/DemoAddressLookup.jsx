@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { localMayaEntry } from "../utils/demoEntry";
+import { localAddressLookupEnabled } from "../utils/demoEntry";
 import "../components/workspace.css";
 
 // Public synthetic lookup: deliberately uses neither authentication nor property APIs.
@@ -77,5 +77,5 @@ export function AddressLookupForm() {
 }
 
 export default function DemoAddressLookup() {
-  return localMayaEntry() ? <AddressLookupForm /> : <Navigate to="/login" replace />;
+  return localAddressLookupEnabled() ? <AddressLookupForm /> : <Navigate to="/login" replace />;
 }

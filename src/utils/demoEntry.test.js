@@ -1,6 +1,7 @@
 import {
   demoReturnTo,
   localMayaEntry,
+  localAddressLookupEnabled,
   mayaHomeDestination,
   startDemoSession,
 } from "./demoEntry";
@@ -146,4 +147,16 @@ test("unknown demo identities never issue a login request", async () => {
     "Unknown demo account",
   );
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("address lookup requires the dedicated investor target without blocking normal homeowner demos", () => {
+  jest.spyOn(localDemo, "isLocalDemoOrigin").mockReturnValue(true);
+  const investorGate = jest.spyOn(localDemo, "investorDataRoomEnabled").mockReturnValue(false);
+  expect(localMayaEntry()).toBe(true);
+  expect(localAddressLookupEnabled()).toBe(false);
+  investorGate.mockReturnValue(true);
+  expect(localAddressLookupEnabled()).toBe(true);
+  expect(localMayaEntry()).toBe(true);
+  process.env.REACT_APP_HOMEOWNER_DEMO = "false";
+  expect(localAddressLookupEnabled()).toBe(false);
 });
