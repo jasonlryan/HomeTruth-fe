@@ -1,5 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { AddressLookupForm, lookupDemoAddresses } from "./DemoAddressLookup";
+import DemoAddressLookup, { AddressLookupForm, lookupDemoAddresses } from "./DemoAddressLookup";
+import { localMayaEntry } from "../utils/demoEntry";
+jest.mock("../utils/demoEntry", () => ({ localMayaEntry: jest.fn() }));
+jest.mock("react-router-dom", () => ({ Navigate: ({ to }) => <p>Redirect {to}</p> }));
 const flat = { id: "flat-1", address: "Flat 1, 12 Regency Square", postcode: "BN1 2FG" };
 const response = (matches, truncated = false) => ({ ok: true, json: async () => ({ matches, truncated }) });
 const search = (value) => {
@@ -50,4 +53,12 @@ test("a single exact match resolves without a candidate selection button", async
   render(<AddressLookupForm />); search("Flat 1");
   expect(await screen.findByText(/Selected for this lookup: Flat 1/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Flat 1/ })).not.toBeInTheDocument();
+});
+
+test("disabled demo gate redirects before mounting or fetching the lookup", () => {
+  localMayaEntry.mockReturnValue(false);
+  render(<DemoAddressLookup />);
+  expect(screen.getByText("Redirect /login")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Postcode or address")).not.toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalled();
 });

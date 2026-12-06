@@ -216,7 +216,7 @@ export default function ControlCentre() {
       <header className="ht-centre-header">
         <div>
           {localMayaEntry() && <Link className="ht-workspace-link" to="/demo?to=address-lookup">Try the synthetic address lookup</Link>}
-      <PageTitle>Control centre</PageTitle>
+          <PageTitle>Control centre</PageTitle>
           <p className="ht-workspace-muted">Upcoming dates and follow-ups for your home.</p>
         </div>
         {selected && <div className="ht-centre-row-actions">
