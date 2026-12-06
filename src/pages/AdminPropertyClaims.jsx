@@ -68,8 +68,8 @@ export function PropertyClaimsQueue({ token }) {
     const controller = new AbortController();
     setResult(null);
     claimRequest("/review-queue", { token, signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted) setResult({ claims: data.claims });
-    }).catch(error => { if (!controller.signal.aborted) setResult({ error: error.status }); });
+      if (!controller.signal.aborted) setResult(Array.isArray(data?.claims) ? { claims: data.claims } : { error: 0 });
+    }).catch(error => { if (!controller.signal.aborted) setResult({ error: error.status ?? 0 }); });
     return () => controller.abort();
   }, [token, attempt]);
   return <section className="ht-ui ht-admin-overview">

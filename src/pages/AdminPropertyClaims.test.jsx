@@ -58,3 +58,11 @@ test("account switch in another tab clears private queue", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Your session changed");
   expect(screen.queryByText("synthetic-proof")).not.toBeInTheDocument();
 });
+
+test("network failure shows a retryable queue error", async () => {
+  claimRequest.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({ claims: [] });
+  show();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load the review queue");
+  fireEvent.click(screen.getByRole("button", { name: "Refresh queue" }));
+  expect(await screen.findByText("No claims awaiting review.")).toBeInTheDocument();
+});
