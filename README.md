@@ -186,6 +186,17 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/d
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
 
+### Rehearse a property claim in the local investor demo
+
+Use Maya’s browser and a separate private browser session for the reviewer. The investor demo requires the KAN-9 claim migration and the seeded Brighton flat.
+
+1. From the login page, open the synthetic address lookup. Search for `BN1 02MQ`, check the Flat 2 North Street address and select **Claim this home**.
+2. Sign in as Maya, select **Tenant** and submit. Her private receipt shows the synthetic tenancy proof that HomeTruth attached and the pending review.
+3. In the reviewer session, use **Admin login**, then open **Property claim reviews**. Inspect Maya’s proof and dates, choose **Approve scoped summary access**, enter the reason and save.
+4. Return to Maya’s receipt to see the approved tenancy summary. To rehearse a competing claim, use a different synthetic applicant and select **Owner**. Their claim stays pending until there is suitable evidence.
+
+Repeated submissions for the same applicant, home and role return the existing claim. Use a fresh disposable investor demo for repeated first-time approvals. The shared demo retains its decision history.
+
 ### Isolated investor Data Room (HT-360)
 
 The Admin Data Room is available on the configured loopback development
