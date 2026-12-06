@@ -1,6 +1,7 @@
 import { mayaHomeDestination } from "./utils/demoEntry";
 import { localManualAskEnabled } from "./features/items/manualAskContext";
 import { controlCentreEnabled, investorDataRoomEnabled } from "./utils/localDemo";
+import DemoAddressLookup from "./pages/DemoAddressLookup";
 import DemoEntry from './pages/DemoEntry';
 import OperationsDemo from './pages/OperationsDemo';
 // src/App.jsx
@@ -165,6 +166,7 @@ function App() {
             <Route path="/workspace-preview" element={<Suspense fallback={null}><ControlCentrePreview /></Suspense>} />
           )}
           <Route path="/demo" element={<DemoEntry />} />
+          <Route path="/demo/address-lookup" element={<DemoAddressLookup />} />
           {showHomepageQuestions ? (
             <Route path="/" element={<Suspense fallback={null}><Homepage questionHome="/" /></Suspense>}>
               <Route path="start-home-record" element={<StartHomeRecord />} />

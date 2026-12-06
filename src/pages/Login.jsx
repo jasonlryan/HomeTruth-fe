@@ -214,6 +214,7 @@ export default function Login({ comingSoon = false }) {
       {(showLocalAdmin || showLocalMaya || showLocalAnalyst || showLocalPartnerRoles) && (
         <section className="ht-demo-accounts" aria-label="Local demo sign-in">
           <h2>Explore the demo as…</h2>
+          {showLocalMaya && <a className="ht-workspace-link" href="/demo?to=address-lookup">Try the synthetic address lookup (read-only)</a>}
           <p>Switch between synthetic accounts. Each view uses that account’s existing permissions.</p>
           {showLocalMaya && <div className="ht-demo-account-group">
             <h3>Homeowner</h3>
