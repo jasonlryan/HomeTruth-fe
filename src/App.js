@@ -2,6 +2,8 @@ import { mayaHomeDestination } from "./utils/demoEntry";
 import { localManualAskEnabled } from "./features/items/manualAskContext";
 import { controlCentreEnabled, investorDataRoomEnabled } from "./utils/localDemo";
 import DemoAddressLookup from "./pages/DemoAddressLookup";
+import DemoPropertyClaim from "./pages/DemoPropertyClaim";
+import AdminPropertyClaims from "./pages/AdminPropertyClaims";
 import DemoEntry from './pages/DemoEntry';
 import OperationsDemo from './pages/OperationsDemo';
 // src/App.jsx
@@ -86,6 +88,7 @@ const adminRoutes = (
     <Route element={<AdminWorkspace />}>
       <Route index element={<AdminOverview />} />
       <Route path="operations" element={<OperationsDemo />} />
+      <Route path="property-claims" element={<AdminPropertyClaims />} />
       {investorDataRoomEnabled() && <Route path="data-room" element={<Suspense fallback={<p role="status">Loading Data Room…</p>}><InvestorDataRoom /></Suspense>} />}
       <Route path="knowledge-base" element={<KnowledgeBaseAdmin />} />
       <Route path="dashboard" element={<AdminReportingDashboard />} />
@@ -167,6 +170,7 @@ function App() {
           )}
           <Route path="/demo" element={<DemoEntry />} />
           <Route path="/demo/address-lookup" element={<DemoAddressLookup />} />
+          <Route path="/demo/property-claim" element={<DemoPropertyClaim />} />
           {showHomepageQuestions ? (
             <Route path="/" element={<Suspense fallback={null}><Homepage questionHome="/" /></Suspense>}>
               <Route path="start-home-record" element={<StartHomeRecord />} />
