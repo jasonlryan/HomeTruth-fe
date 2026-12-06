@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import AdminPropertyClaims, { PropertyClaimsQueue } from "./AdminPropertyClaims";
 import { claimRequest } from "../services/demoPropertyClaims";
 import { localAddressLookupEnabled } from "../utils/demoEntry";
-jest.mock("../services/demoPropertyClaims", () => ({ claimRequest: jest.fn() }));
+jest.mock("../services/demoPropertyClaims", () => ({ ...jest.requireActual("../services/demoPropertyClaims"), claimRequest: jest.fn() }));
 jest.mock("../utils/demoEntry", () => ({ localAddressLookupEnabled: jest.fn() }));
 jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: { token: "reviewer" } }) }));
 const claim = { id: "claim-one", address: "Synthetic Flat", postcode: "BN1", relationship_type: "tenant", status: "pending", evidence_status: "submitted", applicant: { name: "Maya", email: "synthetic@example.invalid" }, evidence_expires_at: "2099-12-31", evidence: { synthetic: true, restricted: true, relationship_type: "tenant", reference: "synthetic-proof", valid_from: "2026-01-01", valid_to: "2099-12-31", provenance: "fixture" } };
@@ -46,4 +46,15 @@ test("decision failure preserves reason without implying approval", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Save review decision" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("independently supplied proof");
   expect(screen.getByLabelText("Review reason (required)")).toHaveValue("Needs proof");
+});
+test("account switch in another tab clears private queue", async () => {
+  localAddressLookupEnabled.mockReturnValue(true);
+  localStorage.setItem("token", "reviewer");
+  claimRequest.mockResolvedValue({ claims: [claim] });
+  render(<MemoryRouter><AdminPropertyClaims /></MemoryRouter>);
+  await screen.findByText("synthetic-proof");
+  localStorage.removeItem("token");
+  fireEvent(window, new StorageEvent("storage", { key: "token" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Your session changed");
+  expect(screen.queryByText("synthetic-proof")).not.toBeInTheDocument();
 });
