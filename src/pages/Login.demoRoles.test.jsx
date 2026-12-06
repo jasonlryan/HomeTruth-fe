@@ -9,7 +9,7 @@ jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useLocat
 jest.mock('../api/api', () => ({ loginUser: jest.fn(), claimGuestSession: jest.fn() }));
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ login: mockLogin, logout: mockLogout, user: { id: 1, role: 'user' }, loading: false }) }));
 jest.mock('../utils/localDemo', () => ({ controlCentreEnabled: () => true, isLocalDemoOrigin: () => true }));
-jest.mock('../utils/demoEntry', () => ({ demoReturnTo: () => null, localMayaEntry: () => true }));
+jest.mock('../utils/demoEntry', () => ({ demoReturnTo: () => null, localMayaEntry: () => true, localAddressLookupEnabled: () => true }));
 jest.mock('../components/homepage/AccountPage', () => ({ __esModule: true, default: ({ children }) => <main>{children}</main>, AccountPasswordField: props => <input aria-label="Password" {...props} /> }));
 const original = { ...process.env };
 beforeEach(() => {
@@ -83,4 +83,19 @@ test('ordinary login honours its task return despite a stale new-user flag', asy
  fireEvent.change(screen.getByLabelText('Password'),{target:{value:'fixture-password'}});
  fireEvent.click(screen.getByRole('button',{name:'Log in',exact:true}));
  await waitFor(()=>expect(mockNavigate).toHaveBeenCalledWith('/control-centre?propertyId=9',{replace:true,state:{claimHomepageAnswer:false}}));
+});
+
+test('claim return signs in Maya directly and preserves exact selection', async () => {
+ mockSearch = 'switch=1&redirect=' + encodeURIComponent('/demo/property-claim?selection=demo-brighton%3A456');
+ response('maya.demo@example.invalid'); render(<Login />);
+ fireEvent.click(screen.getByRole('button',{name:'Log in as Maya'}));
+ await waitFor(()=>expect(mockNavigate).toHaveBeenCalledWith('/demo/property-claim?selection=demo-brighton%3A456',expect.anything()));
+ expect(mockLogin).toHaveBeenCalled();
+});
+test('claim return rejects wrong local Maya identity before replacing account', async () => {
+ mockSearch = 'switch=1&redirect=' + encodeURIComponent('/demo/property-claim?selection=demo-brighton%3A456');
+ response('other@example.invalid'); render(<Login />);
+ fireEvent.click(screen.getByRole('button',{name:'Log in as Maya'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('identity could not be verified');
+ expect(mockLogin).not.toHaveBeenCalled(); expect(mockLogout).not.toHaveBeenCalled();
 });

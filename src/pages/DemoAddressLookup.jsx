@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
+import { CLAIM_PATH, CLAIM_SELECTION } from "../services/demoPropertyClaims";
 import { localAddressLookupEnabled } from "../utils/demoEntry";
 import "../components/workspace.css";
 
@@ -56,7 +57,7 @@ export function AddressLookupForm() {
       <label htmlFor="demo-address-query">Postcode or address</label>
       <input id="demo-address-query" className="ht-workspace-input" value={query} maxLength={160}
         onChange={event => changeQuery(event.target.value)} aria-describedby="demo-address-help" />
-      <p id="demo-address-help" className="ht-workspace-muted">Include the flat number to find an exact home. Try BN1 1ZZ or Flat 1, 10 Demo Crescent.</p>
+      <p id="demo-address-help" className="ht-workspace-muted">Include the flat number to find an exact home. Try BN1 02MQ or 114, Flat 2 North Street, Brighton for the supported claim rehearsal.</p>
       <button className="ht-workspace-primary self-start" disabled={loading} type="submit">{loading ? "Searching…" : "Find address"}</button>
     </form>
     {loading && <p role="status" className="mt-6">Searching the synthetic address list…</p>}
@@ -71,6 +72,8 @@ export function AddressLookupForm() {
           onClick={() => setSelected(item)}>{item.address} · {item.postcode}</button>
       </li>)}</ul>}
       {selected && <p role="status" className="ht-workspace-state">Selected for this lookup: {selected.address}, {selected.postcode}. No home record has been opened or changed.</p>}
+      {selected?.id === CLAIM_SELECTION && <a className="ht-workspace-primary inline-block mt-4" href={CLAIM_PATH}>Claim this home</a>}
+      {selected && selected.id !== CLAIM_SELECTION && <p className="mt-4">Claim rehearsal is available only for 114, Flat 2 North Street, Brighton · BN1 02MQ. This address remains lookup-only.</p>}
     </section>}
     <a className="ht-workspace-link inline-block mt-8" href="/demo">Open Maya’s demo workspace</a>
   </main>;

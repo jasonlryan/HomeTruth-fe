@@ -68,3 +68,11 @@ test("enabled lookup gate renders the form without fetching before a search", ()
   expect(screen.getByLabelText("Postcode or address")).toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+test('only the supported exact flat exposes Claim this home', async () => {
+ fetch.mockResolvedValueOnce(response([{id:'demo-brighton:456',address:'114, Flat 2 North Street, Brighton',postcode:'BN1 02MQ'}])).mockResolvedValueOnce(response([flat]));
+ render(<AddressLookupForm />); search('North Street');
+ expect(await screen.findByRole('link',{name:'Claim this home'})).toHaveAttribute('href','/demo/property-claim?selection=demo-brighton%3A456');
+ search('Regency'); await screen.findByText(/Selected for this lookup: Flat 1/);
+ expect(screen.queryByRole('link',{name:'Claim this home'})).not.toBeInTheDocument();
+});

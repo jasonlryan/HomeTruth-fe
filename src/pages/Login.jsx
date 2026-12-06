@@ -27,6 +27,7 @@ export default function Login({ comingSoon = false }) {
   }, []);
   const requestedRedirect = searchParams.get("redirect");
   const redirectTo = requestedRedirect && /^\/(?![/\\])/.test(requestedRedirect) ? requestedRedirect : null;
+  const continuingPropertyClaim = redirectTo?.startsWith("/demo/property-claim?selection=demo-brighton%3A456") && localAddressLookupEnabled();
   const startingRecord = redirectTo === HOME_RECORD_PATH;
   const openingControlCentre = controlCentreEnabled() &&
     (redirectTo === "/control-centre" || redirectTo?.startsWith("/control-centre?"));
@@ -83,6 +84,10 @@ export default function Login({ comingSoon = false }) {
       const userRole = user?.role;
 
       if (!token) throw new Error("Token not found in response.");
+      if (localAccount === "maya" && continuingPropertyClaim &&
+          (user?.email !== "maya.demo@example.invalid" || !["user", "customer"].includes(user?.role) || !user?.id)) {
+        throw new Error("Maya’s demo identity could not be verified. Your current account was kept.");
+      }
 
       loginSucceeded.current = true;
       if (localAccount && signedInUser) logout();
@@ -187,6 +192,7 @@ export default function Login({ comingSoon = false }) {
   if (checkingSession) return null;
   if (signedInUser && !loginSucceeded.current && !switchingLocalAccount) {
     if (comingSoon) return <Navigate to={comingSoonDestination(signedInUser)} replace />;
+    if (continuingPropertyClaim) return <Navigate to={redirectTo} replace />;
     if (startingRecord) return <Navigate to={HOME_RECORD_PATH} replace state={{ claimHomepageAnswer: true }} />;
     return <Navigate to={openingControlCentre ? redirectTo : "/dashboard"} replace />;
   }
@@ -218,7 +224,7 @@ export default function Login({ comingSoon = false }) {
           <p>Switch between synthetic accounts. Each view uses that account’s existing permissions.</p>
           {showLocalMaya && <div className="ht-demo-account-group">
             <h3>Homeowner</h3>
-            <Button variant="secondary" disabled={pending} onClick={() => guestSessionId && redirectTo === "/ask-ai" ? signIn("maya") : navigate(demoDestination)}>Log in as Maya</Button>
+            <Button variant="secondary" disabled={pending} onClick={() => (continuingPropertyClaim || (guestSessionId && redirectTo === "/ask-ai")) ? signIn("maya") : navigate(demoDestination)}>Log in as Maya</Button>
           </div>}
           {showLocalAdmin && <div className="ht-demo-account-group">
             <h3>HomeTruth team</h3>
