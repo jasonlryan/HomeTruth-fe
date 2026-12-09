@@ -114,6 +114,7 @@ export function PropertyClaimJourney() {
     }
   };
   useEffect(() => {
+    if (!sessionToken || !claimId || !uuid.test(claimId)) return;
     const refreshStatus = () => {
       if (document.visibilityState !== "hidden")
         setRefresh((value) => value + 1);
@@ -124,7 +125,7 @@ export function PropertyClaimJourney() {
       window.removeEventListener("focus", refreshStatus);
       document.removeEventListener("visibilitychange", refreshStatus);
     };
-  }, []);
+  }, [sessionToken, claimId]);
   if (loading) return <p role="status">Checking your session…</p>;
   if (selection !== CLAIM_SELECTION)
     return (

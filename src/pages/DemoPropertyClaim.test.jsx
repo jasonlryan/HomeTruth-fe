@@ -184,3 +184,13 @@ test("switching accounts carries only the public dwelling selection", async () =
   expect(decodeURIComponent(link.getAttribute("href"))).toContain(CLAIM_PATH);
   expect(link.getAttribute("href")).not.toContain(id);
 });
+
+test("returning to the tab while a new claim is submitting keeps the submit button disabled", () => {
+  claimRequest.mockReturnValue(new Promise(() => {}));
+  mount();
+  const submit = screen.getByRole("button", { name: "Submit private claim" });
+  fireEvent.click(submit);
+  fireEvent.focus(window);
+  expect(submit).toBeDisabled();
+  expect(claimRequest).toHaveBeenCalledTimes(1);
+});
