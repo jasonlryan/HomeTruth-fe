@@ -1,0 +1,34 @@
+.ht-claim-review {
+  margin-block: var(--space-4, 1.5rem);
+  overflow-wrap: anywhere;
+}
+.ht-claim-review form {
+  display: grid;
+  gap: var(--space-2, 0.75rem);
+  max-width: 48rem;
+}
+.ht-claim-review dt {
+  font-weight: 600;
+  margin-block-start: 0.75rem;
+}
+.ht-claim-review dd {
+  margin-inline-start: 0;
+}
+.ht-claim-review select,
+.ht-claim-review textarea {
+  width: 100%;
+  padding: 0.75rem;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--color-border-default, #b9c5c3);
+  border-radius: 0.5rem;
+  background: var(--color-surface-default, white);
+  box-sizing: border-box;
+}
+.ht-claim-review textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+.ht-claim-review button {
+  justify-self: start;
+}

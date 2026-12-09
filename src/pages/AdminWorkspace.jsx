@@ -2,9 +2,11 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import HTGlyph from "../components/HTGlyph";
 import "./admin-workspace.css";
 import { explainers } from "./admin-explainers/catalogue";
+import { localAddressLookupEnabled } from "../utils/demoEntry";
 import { investorDataRoomEnabled } from "../utils/localDemo";
 
 const destinations = () => [
+  ...(localAddressLookupEnabled() ? [["property-claims", "Property claim reviews", "lock", "Review private synthetic claims with independently supplied proof."]] : []),
   ["knowledge-base", "Knowledge index", "knowledge", "Inspect records ingested into the shared Qdrant index."],
   ["operations", "Operations walkthrough", "activity", "Explore the sample home record and programme workflows."],
   ...(investorDataRoomEnabled() ? [["data-room", "Investor Data Room", "home", "Explore the demo Brighton portfolio and property ledger."]] : []),
