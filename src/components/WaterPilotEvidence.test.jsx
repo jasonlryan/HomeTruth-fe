@@ -54,3 +54,8 @@ test('labels a supplied illustrative economics ceiling and keeps detailed limita
  expect(screen.getByText(/Illustrative scenario ceiling/)).toHaveTextContent('£150.00');expect(screen.getByText(/Illustrative scenario ceiling/)).toHaveTextContent('not approved');
  expect(screen.getByText(data.readinessDefinition)).toBeInTheDocument();expect(screen.getByText('Method and full limitations').closest('details')).not.toHaveAttribute('open');
 });
+
+test('the shared report fails closed for an unsupported pilot without falling through to missing legacy metrics',()=>{
+ const {container}=render(<SponsorReviewReport report={report({...pilot,version:'future-version',arms:[{households:93751}]})} syntheticInsurer/>);
+ expect(screen.getByText(/water pilot report version is not supported/)).toBeInTheDocument();expect(container).not.toHaveTextContent('93751');expect(container.querySelector('table')).toBeNull();
+});

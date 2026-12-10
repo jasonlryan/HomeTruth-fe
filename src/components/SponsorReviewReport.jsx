@@ -16,6 +16,9 @@ export default function SponsorReviewReport({ report, definitions, syntheticInsu
     {!waterOnly && <section aria-label="Review question"><h4>{syntheticInsurer ? "What should the sponsor do next?" : "What participation did this programme record?"}</h4></section>}
     {!report.partitions?.length && <p>No reporting campaigns are configured for this programme.</p>}
     {report.partitions?.map((partition) => {
+      if (partition.waterPilot && !isWaterPilot(partition.waterPilot)) return <section key={partition.campaign.id}>
+        <h4>{partition.campaign.name}</h4><p>This water pilot report version is not supported. No pilot figures are displayed.</p>
+      </section>;
       if (isWaterPilot(partition.waterPilot)) return <section key={partition.campaign.id} className="sponsor-review-campaign">
         <WaterPilotEvidence pilot={partition.state === "available" ? partition.waterPilot : { ...partition.waterPilot, state: partition.state }} />
       </section>;
