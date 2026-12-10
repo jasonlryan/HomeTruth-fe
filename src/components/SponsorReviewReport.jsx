@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import "./SponsorReviewReport.css";
+import WaterPilotEvidence, { isWaterPilot } from "./WaterPilotEvidence";
 
 export default function SponsorReviewReport({ report, definitions, syntheticInsurer = false }) {
   if (report?.state !== "available") return null;
+  const waterOnly = report.partitions?.length > 0 && report.partitions.every(partition => isWaterPilot(partition.waterPilot));
   return <article className="sponsor-review" aria-label="Sponsor programme review">
     <header><p className="sponsor-review-eyebrow">{syntheticInsurer ? "Synthetic insurer programme · Demonstration evidence" : "HomeTruth · Programme evidence"}</p><h3>Sponsor programme review</h3><p>{report.programme?.name || "Partner programme"}</p>
       <dl className="sponsor-review-meta">
@@ -11,9 +13,15 @@ export default function SponsorReviewReport({ report, definitions, syntheticInsu
         <div><dt>Evidence definition</dt><dd>{definitions?.version || "Not supplied"}</dd></div>
       </dl>
     </header>
-    <section aria-label="Review question"><h4>{syntheticInsurer ? "What should the sponsor do next?" : "What participation did this programme record?"}</h4></section>
+    {!waterOnly && <section aria-label="Review question"><h4>{syntheticInsurer ? "What should the sponsor do next?" : "What participation did this programme record?"}</h4></section>}
     {!report.partitions?.length && <p>No reporting campaigns are configured for this programme.</p>}
     {report.partitions?.map((partition) => {
+      if (partition.waterPilot && !isWaterPilot(partition.waterPilot)) return <section key={partition.campaign.id}>
+        <h4>{partition.campaign.name}</h4><p>This water pilot report version is not supported. No pilot figures are displayed.</p>
+      </section>;
+      if (isWaterPilot(partition.waterPilot)) return <section key={partition.campaign.id} className="sponsor-review-campaign">
+        <WaterPilotEvidence pilot={partition.state === "available" ? partition.waterPilot : { ...partition.waterPilot, state: partition.state }} />
+      </section>;
       const task = partition.metrics?.find((metric) => metric.key === "taskEngagement");
       const taskVisible = partition.state === "available" && task?.state === "measured" && task.count != null && task.rate != null;
       const setup = partition.metrics?.find((metric) => metric.key === "propertySetup");
@@ -49,10 +57,12 @@ export default function SponsorReviewReport({ report, definitions, syntheticInsu
     </section>; })}
     <section><h4>Definitions and privacy boundary</h4>
       <p>Minimum group: {definitions?.minimumParticipants ?? "Not supplied"}. Non-zero metric cells and complements below {definitions?.minimumCell ?? "the approved threshold"} are protected.</p>
-      <p>{definitions?.denominator || "Only eligible participants with current required consent are included."}</p>
+      {!waterOnly && <p>{definitions?.denominator || "Only eligible participants with current required consent are included."}</p>}
+      {waterOnly ? <p>Aggregate household evidence only; current consent and membership apply. Individual records are excluded and protected values are withheld, not zero. Each generation rechecks access and consent; previous downloads cannot be recalled.</p> : <>
       <p>Campaigns are separate; no programme-total rollup is provided. Protected values are withheld, not zero. Recorded engagement does not establish prevention, claims, underwriting, credit or financial outcomes.</p>
       <p>Aggregate campaign evidence only. Individual homeowner, property, document, task, profile, chat, feedback content and event records are excluded.</p>
       <p>Each generation uses current consent and access. Regenerating may change the evidence; the generation time identifies this copy. Previously downloaded or printed copies cannot be recalled.</p>
+      </>}
     </section>
   </article>;
 }
@@ -62,6 +72,7 @@ export function printableSponsorReport(report, definitions, syntheticInsurer) {
     ? report.partitions.map((partition) => ({ ...report, partitions: [partition] }))
     : [report];
   const pages = reports.map((page, index) => <div className="sponsor-print-page" key={index}><SponsorReviewReport report={page} definitions={definitions} syntheticInsurer={syntheticInsurer} /></div>);
-  const insurerPrint = syntheticInsurer ? "body{font-size:8.5pt;line-height:1.2}h3{font-size:18pt;margin:10pt 0}h4{font-size:11pt;margin:8pt 0 5pt}th,td{padding:4pt}section{margin-top:7pt}.sponsor-review-result{font-size:12pt}p{margin:5pt 0}.sponsor-review-next{border-left:2pt solid #0496a0;padding-left:8pt}" : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HomeTruth sponsor programme review</title><style>body{font:9pt/1.3 Arial,sans-serif;color:#152c33;margin:0}h3{font-size:20pt}h4{font-size:12pt;margin-bottom:8pt}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5pt;border-bottom:1px solid #ccd7da}caption{text-align:left;margin-bottom:8pt}dt{font-weight:bold}dd{margin:0 0 8pt}section{margin-top:10pt}tr,.sponsor-review-definition{break-inside:avoid}thead{display:table-header-group}.sponsor-review-meta{display:flex;gap:20pt}.sponsor-review-campaign{break-inside:avoid}.sponsor-review-result{font-size:15pt;font-weight:bold}p{margin:6pt 0}.sponsor-print-page{break-after:page}.sponsor-print-page:last-child{break-after:auto}@page{size:A4;margin:15mm}${insurerPrint}</style></head><body>${renderToStaticMarkup(<>{pages}</>)}</body></html>`;
+  const waterPrint = report.partitions?.some(partition => isWaterPilot(partition.waterPilot)) ? "body{font-size:9pt;line-height:1.2}" : "";
+  const insurerPrint = syntheticInsurer ? "body{font-size:8.5pt;line-height:1.2}h3{font-size:18pt;margin:10pt 0}h4{font-size:11pt;margin:8pt 0 5pt}th,td{padding:4pt}ul{margin:4pt 0;padding-left:14pt}li{margin:2pt 0}section{margin-top:7pt}.sponsor-review-result{font-size:12pt}p{margin:5pt 0}.sponsor-review-next{border-left:2pt solid #0496a0;padding-left:8pt}" : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HomeTruth sponsor programme review</title><style>body{font:9pt/1.3 Arial,sans-serif;color:#152c33;margin:0}h3{font-size:20pt}h4{font-size:12pt;margin-bottom:8pt}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5pt;border-bottom:1px solid #ccd7da}caption{text-align:left;margin-bottom:8pt}dt{font-weight:bold}dd{margin:0 0 8pt}section{margin-top:10pt}tr,.sponsor-review-definition{break-inside:avoid}thead{display:table-header-group}.sponsor-review-meta{display:flex;gap:20pt}.sponsor-review-campaign{break-inside:avoid}.sponsor-review-result{font-size:15pt;font-weight:bold}p{margin:6pt 0}.sponsor-print-page{break-after:page}.sponsor-print-page:last-child{break-after:auto}@page{size:A4;margin:15mm}.water-pilot-details{display:none}${insurerPrint}${waterPrint}</style></head><body>${renderToStaticMarkup(<>{pages}</>)}</body></html>`;
 }

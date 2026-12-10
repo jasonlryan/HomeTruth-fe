@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isLocalDemoOrigin } from "../utils/localDemo";
 import HTGlyph from "./HTGlyph";
 import SponsorReviewReport, { printableSponsorReport } from "./SponsorReviewReport";
+import { isWaterPilot } from "./WaterPilotEvidence";
 import {
   exportPartnerEvidence,
   getPartnerEvidence,
@@ -38,6 +39,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const request = useRef(0);
+  const defaultCampaignChosen = useRef(false);
   const filters = () => ({ month, ...(campaignId ? { campaignId } : {}) });
 
   useEffect(() => {
@@ -73,9 +75,15 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
     try {
       const data = await getPartnerEvidence(entry.programme.id, selectedFilters);
       if (request.current !== current) return;
-      setReport(data);
       if (!selectedFilters.campaignId && data.partitions)
         setCampaigns(data.partitions.map((partition) => partition.campaign));
+      const water = !defaultCampaignChosen.current && syntheticInsurer && !selectedFilters.campaignId &&
+        data.partitions?.find(partition => partition.campaign?.campaignKey === "kan59-water-readiness-v1" && isWaterPilot(partition.waterPilot));
+      if (data.state === "available" && data.partitions?.length) defaultCampaignChosen.current = true;
+      if (water) {
+        setCampaignId(String(water.campaign.id));
+        setReport({ ...data, partitions: [water] });
+      } else setReport(data);
     } catch (failure) {
       if (request.current === current)
         setError(
@@ -85,7 +93,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
     } finally {
       if (request.current === current) setLoading(false);
     }
-  }, [entry.programme.id]);
+  }, [entry.programme.id, syntheticInsurer]);
   useEffect(() => {
     if (loadOnOpen && canView) load({ month: initialMonth });
   }, [load, loadOnOpen, canView, initialMonth]);

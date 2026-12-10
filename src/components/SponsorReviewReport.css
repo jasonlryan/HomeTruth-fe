@@ -24,3 +24,9 @@
   .sponsor-review th[scope="row"] { width: 36%; }
   .sponsor-review th[scope="col"]:nth-child(2), .sponsor-review td { white-space: nowrap; }
 }
+
+@media (max-width: 640px) {
+  .sponsor-review .water-pilot table { table-layout: fixed; }
+  .sponsor-review .water-pilot td,
+  .sponsor-review .water-pilot th[scope="col"] { white-space: normal; }
+}

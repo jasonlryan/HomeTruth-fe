@@ -180,3 +180,17 @@ test("builds print content from the fresh export rather than the displayed snaps
   expect(screen.queryByTitle("Authorised sponsor report print document")).not.toBeInTheDocument();
   frameWindow.mockRestore();
 });
+
+test("defaults to the governed water campaign once and keeps other campaigns selectable", async () => {
+ const water={campaign:{id:59,name:'Water readiness',campaignKey:'kan59-water-readiness-v1'},state:'available',waterPilot:{version:'water-readiness-v1',synthetic:true,state:'suppressed'}};
+ const legacy={campaign:{id:5,name:'Autumn campaign'},state:'no_data'};
+ getPartnerEvidence.mockResolvedValue({state:'available',month:'2026-10',partitions:[legacy,water]});
+ render(<PartnerEvidencePanel entry={{...entry,programme:{id:3,programmeKey:'kan25-insurer-preview-v1'}}} loadOnOpen />);
+ expect(await screen.findByText(/Water pilot evidence is protected/)).toBeInTheDocument();
+ expect(screen.getByLabelText('Campaign')).toHaveValue('59');
+ expect(screen.getByRole('option',{name:'Autumn campaign'})).toBeInTheDocument();
+ fireEvent.change(screen.getByLabelText('Campaign'),{target:{value:''}});
+ fireEvent.click(screen.getByRole('button',{name:'Load evidence'}));
+ expect(await screen.findByRole('heading',{name:'Autumn campaign'})).toBeInTheDocument();
+ expect(screen.getByLabelText('Campaign')).toHaveValue('');
+});
