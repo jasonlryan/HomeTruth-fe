@@ -21,7 +21,8 @@ restoration, rehearse pending migrations on a database copy, and validate the
 actual deployed versions. Never overwrite the local database during setup.
 
 For a new checkout, copy `.env.example` to `.env`, install dependencies with
-`npm ci`, and run `npm start`. Do not overwrite an existing environment file.
+`npm ci`, and run `npm start`. Preview checkouts default to loopback port 3012.
+Do not overwrite an existing environment file.
 `npm run build` produces an optimised local artifact and does not deploy it.
 
 Create React App gives shell variables and `.env.development.local` precedence
@@ -29,6 +30,29 @@ over `.env` during development. Review those overrides if an address differs.
 The optional `start:branch-preview` script uses a separate local port and proxies
 API requests to localhost:8005. Backend credentials never belong in frontend env
 files. The legacy extension login link also opens localhost:3000.
+
+### Main demo and preview startup
+
+`npm start` and `npm run start:branch-preview` use the same port guard. They
+reject `PORT=3000` in every checkout, including branches named `main`. Select a
+preview port explicitly with `PORT=3014 npm start` when needed. Shell `PORT`
+validation happens before Create React App loads environment files or starts.
+The branch preview keeps its existing homepage and API proxy flags.
+
+From the permanent `~/Developer/HomeTruth/demo-main/frontend` checkout,
+`npm start` prints the exact managed launcher command and exits without starting
+a second frontend:
+
+```sh
+node "$HOME/Developer/HomeTruth/demo-main/backend/scripts/investor-demo/main-demo.cjs" frontend "$HOME/Developer/HomeTruth/demo-main/runtime/config.json"
+```
+
+The managed launcher owns port 3000 and starts Create React App directly after
+its own checks. `npm run dev:all` still invokes the sibling `../start-local.sh`
+for the legacy development stack, with the frontend port validated and set to
+3012 by default. It does not start that stack from the permanent main checkout;
+it prints the managed frontend command there as well.
+
 
 # Getting Started with Create React App
 
