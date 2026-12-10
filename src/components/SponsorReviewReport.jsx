@@ -11,17 +11,30 @@ export default function SponsorReviewReport({ report, definitions, syntheticInsu
         <div><dt>Evidence definition</dt><dd>{definitions?.version || "Not supplied"}</dd></div>
       </dl>
     </header>
-    <section aria-label="Review question"><h4>{syntheticInsurer ? "Are homeowners responding to the programme’s home tasks?" : "What participation did this programme record?"}</h4></section>
+    <section aria-label="Review question"><h4>{syntheticInsurer ? "What should the sponsor do next?" : "What participation did this programme record?"}</h4></section>
     {!report.partitions?.length && <p>No reporting campaigns are configured for this programme.</p>}
     {report.partitions?.map((partition) => {
       const task = partition.metrics?.find((metric) => metric.key === "taskEngagement");
-      const taskVisible = partition.state === "available" && task?.state === "measured" && task.count != null;
+      const taskVisible = partition.state === "available" && task?.state === "measured" && task.count != null && task.rate != null;
+      const setup = partition.metrics?.find((metric) => metric.key === "propertySetup");
+      const setupVisible = partition.state === "available" && setup?.state === "measured" && setup.count != null && setup.rate != null;
+      const insurerDecision = syntheticInsurer && taskVisible && setupVisible;
       return <section key={partition.campaign.id} className="sponsor-review-campaign">
       <h4>{partition.campaign.name}</h4>
+      {insurerDecision && <div className="sponsor-review-next" aria-label="Proposed sponsor decision">
+        <h4>Proposed next step</h4>
+        <p><strong>Hold broad rollout. Authorise a small usability test.</strong></p>
+        <p>Test whether homeowners can find a reminder’s source and date, then choose an appropriate next step.</p>
+        <p>Before starting, agree a success target. A scale decision needs results against that target, delivery cost per additional successful household, and a comparison with the current journey.</p>
+        <p><strong>Insurer evidence to collect · unmeasured:</strong> For escape of water, record households able to locate their stop tap / households tested, distinguishing homeowner-reported from evidenced action. Later, the insurer would evaluate claim frequency and severity against comparable insured exposure. Service reminders are not evidence of water prevention.</p>
+        <p>This is a proposal for review, not a funding approval.</p>
+      </div>}
       {partition.state !== "available" ? <p>{partition.state === "no_data" ? "No eligible, consented participants for this month." : "Evidence is suppressed because this group is below the minimum reporting threshold."}</p> : <>
+        {syntheticInsurer && setupVisible && <p>{setup.count} of {partition.eligibleParticipants} reporting-eligible participants recorded property setup ({setup.rate}%).</p>}
         {taskVisible && <p className="sponsor-review-result">{task.count} of {partition.eligibleParticipants} eligible participants responded to a task ({task.rate}%).</p>}
         <p>{partition.eligibleParticipants} eligible participants · Each rate uses this denominator.</p>
         {taskVisible && <p>Task response includes completion, dismissal and marking a task not relevant. It does not show that maintenance was completed or risk reduced.</p>}
+        {syntheticInsurer && <p>These are separate aggregate measures, not a funnel. The invited population and overlap between measures are unknown. Synthetic fixture activity does not establish whether people found the right source or chose an appropriate next step; delivery cost and comparison with the current journey are not measured here.</p>}
         <div className="sponsor-review-table-wrap"><table><caption>Recorded engagement by distinct participant</caption>
           <thead><tr><th scope="col">Measure</th><th scope="col">Participants</th><th scope="col">Share of eligible participants</th></tr></thead>
           <tbody>{partition.metrics.map((metric) => {
@@ -32,7 +45,7 @@ export default function SponsorReviewReport({ report, definitions, syntheticInsu
           })}</tbody>
         </table></div>
       </>}
-      <div className="sponsor-review-next"><h4>Next decision</h4><p>{taskVisible ? "Before funding another cohort, ask homeowners to find the record behind a reminder and explain what they would do next. Use that evidence to decide whether to keep or revise the prompt." : "Confirm the available evidence and its limitations with the programme manager before deciding to renew, expand or stop."}</p></div>
+      {!insurerDecision && <div className="sponsor-review-next"><h4>Next decision</h4><p>{taskVisible ? "Before funding another cohort, ask homeowners to find the record behind a reminder and explain what they would do next. Use that evidence to decide whether to keep or revise the prompt." : "Confirm the available evidence and its limitations with the programme manager before deciding to renew, expand or stop."}</p></div>}
     </section>; })}
     <section><h4>Definitions and privacy boundary</h4>
       <p>Minimum group: {definitions?.minimumParticipants ?? "Not supplied"}. Non-zero metric cells and complements below {definitions?.minimumCell ?? "the approved threshold"} are protected.</p>
@@ -49,5 +62,6 @@ export function printableSponsorReport(report, definitions, syntheticInsurer) {
     ? report.partitions.map((partition) => ({ ...report, partitions: [partition] }))
     : [report];
   const pages = reports.map((page, index) => <div className="sponsor-print-page" key={index}><SponsorReviewReport report={page} definitions={definitions} syntheticInsurer={syntheticInsurer} /></div>);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HomeTruth sponsor programme review</title><style>body{font:9pt/1.3 Arial,sans-serif;color:#152c33;margin:0}h3{font-size:20pt}h4{font-size:12pt;margin-bottom:8pt}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5pt;border-bottom:1px solid #ccd7da}caption{text-align:left;margin-bottom:8pt}dt{font-weight:bold}dd{margin:0 0 8pt}section{margin-top:10pt}tr,.sponsor-review-definition{break-inside:avoid}thead{display:table-header-group}.sponsor-review-meta{display:flex;gap:20pt}.sponsor-review-campaign{break-inside:avoid}.sponsor-review-result{font-size:15pt;font-weight:bold}p{margin:6pt 0}.sponsor-print-page{break-after:page}.sponsor-print-page:last-child{break-after:auto}@page{size:A4;margin:15mm}</style></head><body>${renderToStaticMarkup(<>{pages}</>)}</body></html>`;
+  const insurerPrint = syntheticInsurer ? "body{font-size:8.5pt;line-height:1.2}h3{font-size:18pt;margin:10pt 0}h4{font-size:11pt;margin:8pt 0 5pt}th,td{padding:4pt}section{margin-top:7pt}.sponsor-review-result{font-size:12pt}p{margin:5pt 0}.sponsor-review-next{border-left:2pt solid #0496a0;padding-left:8pt}" : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HomeTruth sponsor programme review</title><style>body{font:9pt/1.3 Arial,sans-serif;color:#152c33;margin:0}h3{font-size:20pt}h4{font-size:12pt;margin-bottom:8pt}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5pt;border-bottom:1px solid #ccd7da}caption{text-align:left;margin-bottom:8pt}dt{font-weight:bold}dd{margin:0 0 8pt}section{margin-top:10pt}tr,.sponsor-review-definition{break-inside:avoid}thead{display:table-header-group}.sponsor-review-meta{display:flex;gap:20pt}.sponsor-review-campaign{break-inside:avoid}.sponsor-review-result{font-size:15pt;font-weight:bold}p{margin:6pt 0}.sponsor-print-page{break-after:page}.sponsor-print-page:last-child{break-after:auto}@page{size:A4;margin:15mm}${insurerPrint}</style></head><body>${renderToStaticMarkup(<>{pages}</>)}</body></html>`;
 }
