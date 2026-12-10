@@ -10,7 +10,13 @@ export const isWaterPilot = pilot => pilot?.version === "water-readiness-v1" && 
 
 export default function WaterPilotEvidence({ pilot }) {
   if (!isWaterPilot(pilot)) return null;
-  if (pilot.state !== "available") return <section aria-label="Water pilot evidence">
+  const validArms = Array.isArray(pilot.arms) && pilot.arms.length === 2 &&
+    ["guided", "usual"].every(key => pilot.arms.filter(arm => arm.key === key).length === 1);
+  const protectedArm = Array.isArray(pilot.arms) && pilot.arms.some(arm =>
+    (arm.state && arm.state !== "available") || arm.readiness?.state !== "measured" ||
+    arm.deliveryCost?.state !== "measured" ||
+    [...(arm.evidence || []), ...(arm.helpReasons || [])].some(cell => cell.state !== "measured"));
+  if (pilot.state !== "available" || !validArms || protectedArm) return <section aria-label="Water pilot evidence">
     <h4>{pilot.label || "Synthetic escape-of-water pilot"}</h4>
     <p>{pilot.state === "no_data" ? "No eligible household observations are available for this pilot." : "Water pilot evidence is protected. No household totals, comparisons or expansion figures are available."}</p>
   </section>;

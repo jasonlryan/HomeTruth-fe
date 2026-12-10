@@ -23,7 +23,7 @@ test.each(['suppressed','no_data'])('hides all malformed embedded counts for top
 test('does not disclose protected cells or comparison figures even when numbers are present',()=>{
  const protectedPilot={...pilot,arms:[{...pilot.arms[0],readiness:{state:'suppressed',count:93751,rate:93751}},pilot.arms[1]],comparison:{state:'suppressed',additionalReadyHouseholds:93751},decision:{...pilot.decision,nextCohortMaximum:93751}};
  const {container}=render(<WaterPilotEvidence pilot={protectedPilot}/>);
- expect(container).not.toHaveTextContent('93751'); expect(screen.getByText('Insufficient evidence for expansion.')).toBeInTheDocument(); expect(screen.getAllByText('Protected').length).toBeGreaterThan(0);
+ expect(container).not.toHaveTextContent('93751'); expect(screen.getByText(/Water pilot evidence is protected/)).toBeInTheDocument(); expect(container.querySelector('table')).toBeNull();
 });
 test('shared report and print preserve all pilot content and suppress an unavailable outer campaign',()=>{
  const {container,rerender}=render(<SponsorReviewReport report={report(pilot)} syntheticInsurer/>);
@@ -58,4 +58,14 @@ test('labels a supplied illustrative economics ceiling and keeps detailed limita
 test('the shared report fails closed for an unsupported pilot without falling through to missing legacy metrics',()=>{
  const {container}=render(<SponsorReviewReport report={report({...pilot,version:'future-version',arms:[{households:93751}]})} syntheticInsurer/>);
  expect(screen.getByText(/water pilot report version is not supported/)).toBeInTheDocument();expect(container).not.toHaveTextContent('93751');expect(container.querySelector('table')).toBeNull();
+});
+
+test('a protected arm suppresses the whole block to prevent reconstruction across categories',()=>{
+ const {container}=render(<WaterPilotEvidence pilot={{...pilot,arms:[{...pilot.arms[0],state:'suppressed',households:93751},pilot.arms[1]]}}/>);
+ expect(container).not.toHaveTextContent('93751');expect(container.querySelector('table')).toBeNull();expect(container).not.toHaveTextContent('£500');
+});
+
+test('an incomplete comparison block cannot disclose a proposed expansion or derived values',()=>{
+ const {container}=render(<WaterPilotEvidence pilot={{...pilot,arms:[],decision:{...pilot.decision,nextCohortMaximum:93751}}}/>);
+ expect(container).not.toHaveTextContent('93751');expect(container.querySelector('table')).toBeNull();expect(container).not.toHaveTextContent('£500');
 });
