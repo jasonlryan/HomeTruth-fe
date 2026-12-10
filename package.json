@@ -27,9 +27,9 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "start:branch-preview": "HOST=127.0.0.1 PORT=3012 BROWSER=none HOMETRUTH_PREVIEW_API_PROXY=true REACT_APP_API_BASE_URL= REACT_APP_HOMEPAGE_PREVIEW_DEFAULT=true react-scripts start",
-    "dev:all": "bash ../start-local.sh",
+    "start": "node scripts/start-local.cjs",
+    "start:branch-preview": "node scripts/start-local.cjs branch-preview",
+    "dev:all": "node scripts/start-local.cjs all",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
