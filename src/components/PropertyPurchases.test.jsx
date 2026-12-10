@@ -60,3 +60,12 @@ test('scope changes discard private purchase state and ignore late old-account r
  expect(screen.queryByText(purchase.label)).toBeNull();
  expect(screen.queryByRole('button',{name:'Record garage purchase'})).toBeNull();
 });
+
+test('removing write permission on the same home removes an already-open form', async () => {
+ const mounted=view(); fireEvent.click(await screen.findByRole('button',{name:'Record garage purchase'}));
+ fireEvent.change(screen.getByLabelText('Garage name or description'),{target:{value:purchase.label}});
+ mounted.rerender(<PropertyPurchases propertyId={8} userId={7} canWrite={false}/>);
+ expect(screen.queryByRole('button',{name:'Save purchase'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Record garage purchase'})).toBeNull();
+ expect(createPropertyPurchase).not.toHaveBeenCalled();
+});

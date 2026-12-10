@@ -25,7 +25,7 @@ function PurchaseList({ propertyId, userId, canWrite, hash }) {
     let active = true;
     setLoading(true); setError('');
     getPropertyPurchases(propertyId).then(rows => { if (active) setPurchases(rows); })
-      .catch(() => { if (active) setError('Purchases for this home could not be loaded.'); })
+      .catch(() => { if (active) {setPurchases([]);setError('Purchases for this home could not be loaded.');} })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [propertyId, retry]);
@@ -37,7 +37,7 @@ function PurchaseList({ propertyId, userId, canWrite, hash }) {
   }, [loading, purchases, hash]);
   async function create(event) {
     event.preventDefault();
-    if (pending.current || !form.label.trim()) return;
+    if (!canWrite || pending.current || !form?.label.trim()) return;
     const payload = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()]).filter(([,value]) => value));
     const fingerprint = JSON.stringify(payload);
     if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: crypto.randomUUID() };
@@ -60,7 +60,7 @@ function PurchaseList({ propertyId, userId, canWrite, hash }) {
     {!loading && !purchases.length && !error && <p className="text-sm ht-workspace-muted">No separate purchases recorded for this home.</p>}
     {purchases.map(purchase => <Purchase key={purchase.id} purchase={purchase} propertyId={propertyId} userId={userId} canWrite={canWrite}
       onSaved={saved => setPurchases(rows => rows.map(row => row.id === saved.id ? saved : row))} />)}
-    {form && <form onSubmit={create} className="space-y-4 border-t border-[var(--color-border-default)] pt-4">
+    {canWrite && form && <form onSubmit={create} className="space-y-4 border-t border-[var(--color-border-default)] pt-4">
       <h4 className="font-semibold">Record your garage purchase</h4>
       <p className="text-sm ht-workspace-muted">This records what you tell HomeTruth. It does not verify ownership.</p>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -92,7 +92,7 @@ function Purchase({ purchase, propertyId, userId, canWrite, onSaved }) {
     return () => {active = false;};
   }, [editing, propertyId]);
   async function save(event) {
-    event.preventDefault(); if (pending.current) return;
+    event.preventDefault(); if (!canWrite || pending.current) return;
     pending.current = true; setBusy(true); setError('');
     try {
       const saved = await updatePropertyPurchase(propertyId, purchase.id, {version:purchase.version,
@@ -114,7 +114,7 @@ function Purchase({ purchase, propertyId, userId, canWrite, onSaved }) {
         <Link className="ht-workspace-control" to="/documents" state={{sourcePropertyId:propertyId,sourceUserId:userId,purchaseId:purchase.id,purchaseVersion:purchase.version,purchaseLabel:purchase.label}}>Add purchase paperwork</Link></>}
       <Link className="ht-workspace-link inline-flex items-center" to={`/ask-ai?propertyId=${encodeURIComponent(propertyId)}`}>Ask about this home</Link>
     </div>
-    {editing && <form onSubmit={save} className="space-y-3">
+    {canWrite && editing && <form onSubmit={save} className="space-y-3">
       <label className="grid gap-2 text-sm">Title number<input className="ht-workspace-input" value={titleNumber} maxLength={100} disabled={busy} onChange={event => setTitleNumber(event.target.value)}/></label>
       <label className="grid gap-2 text-sm">Purchase paperwork in Vault<select className="ht-workspace-input" value={documentId} disabled={busy} onChange={event => setDocumentId(event.target.value)}><option value="">Choose a document (optional)</option>{documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select></label>
       {documentsError && <p role="alert">{documentsError}</p>}
