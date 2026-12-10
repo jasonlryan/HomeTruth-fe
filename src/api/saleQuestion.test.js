@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { askAIChat } from './api';
-jest.mock('axios', () => ({create:jest.fn(() => ({post:jest.fn(),interceptors:{request:{use:jest.fn()}}}))}));
+jest.mock('axios', () => ({create:jest.fn(() => ({post:jest.fn(),interceptors:{request:{use:jest.fn()},response:{use:jest.fn()}}}))}));
 const client = axios.create.mock.results[0].value;
 const authenticate = client.interceptors.request.use.mock.calls[0][0];
 const clientConfiguration = axios.create.mock.calls[0][0];
