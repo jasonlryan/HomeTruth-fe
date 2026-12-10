@@ -851,7 +851,7 @@ export default function PropertyProfile() {
               <HomeHistory record={selectedRecord} />
 
               <PropertyPurchases propertyId={selectedRecord.property.id} userId={userId} hash={location.hash}
-                canWrite={['manage', 'contribute'].includes(selectedRecord.relationship?.permissionLevel)} />
+                canWrite={['manage', 'contribute', 'admin'].includes(selectedRecord.relationship?.permissionLevel)} />
 
               <PreventionTasksPanel
                 tasks={openTasks}

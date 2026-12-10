@@ -46,8 +46,10 @@ test('an uncertain retry keeps its creation key and suppresses simultaneous dupl
  fireEvent.submit(button.closest('form')); fireEvent.submit(button.closest('form'));
  expect(createPropertyPurchase).toHaveBeenCalledTimes(1);
  await act(async()=>reject(new Error('network')));
+ fireEvent.change(screen.getByLabelText('Garage name or description'),{target:{value:'Updated garage description'}});
+ createPropertyPurchase.mockResolvedValueOnce({...purchase,label:'Updated garage description'});
  fireEvent.click(screen.getByRole('button',{name:'Save purchase'}));
- await screen.findByRole('heading',{name:purchase.label});
+ await screen.findByRole('heading',{name:'Updated garage description'});
  expect(createPropertyPurchase.mock.calls[0][1].idempotencyKey).toBe(createPropertyPurchase.mock.calls[1][1].idempotencyKey);
 });
 test('scope changes discard private purchase state and ignore late old-account reads', async () => {
@@ -68,4 +70,42 @@ test('removing write permission on the same home removes an already-open form', 
  expect(screen.queryByRole('button',{name:'Save purchase'})).toBeNull();
  expect(screen.queryByRole('button',{name:'Record garage purchase'})).toBeNull();
  expect(createPropertyPurchase).not.toHaveBeenCalled();
+});
+
+test('a concurrent update requires a fresh version and preserves the entered title for review', async () => {
+ getPropertyPurchases.mockResolvedValueOnce([purchase]).mockResolvedValueOnce([{...purchase,version:2}]);
+ updatePropertyPurchase.mockRejectedValueOnce({response:{status:409}}).mockResolvedValueOnce({...purchase,version:3,titleMetadata:{titleNumber:'TEST-NEW'}});
+ view(); fireEvent.click(await screen.findByRole('button',{name:'Add title or link existing paperwork'}));
+ fireEvent.change(screen.getByLabelText('Title number'),{target:{value:'TEST-NEW'}});
+ fireEvent.click(screen.getByRole('button',{name:'Save title and paperwork'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Load latest purchase'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Save title and paperwork'})).toBeEnabled());
+ expect(screen.getByLabelText('Title number')).toHaveValue('TEST-NEW');
+ fireEvent.click(screen.getByRole('button',{name:'Save title and paperwork'}));
+ await screen.findByText('Title number reported: TEST-NEW');
+ expect(updatePropertyPurchase).toHaveBeenLastCalledWith(8,4,{version:2,titleNumber:'TEST-NEW'});
+});
+
+test('a completed earlier save is reread after a creation conflict instead of creating a second purchase', async () => {
+ getPropertyPurchases.mockResolvedValueOnce([]).mockResolvedValueOnce([purchase]);
+ createPropertyPurchase.mockRejectedValueOnce({response:{status:409}});
+ view(); fireEvent.click(await screen.findByRole('button',{name:'Record garage purchase'}));
+ fireEvent.change(screen.getByLabelText('Garage name or description'),{target:{value:'New wording after a lost response'}});
+ fireEvent.click(screen.getByRole('button',{name:'Save purchase'}));
+ expect(await screen.findByText(/An earlier save already recorded/)).toBeVisible();
+ expect(screen.getByRole('heading',{name:purchase.label})).toBeVisible();
+ expect(screen.queryByRole('button',{name:'Save purchase'})).toBeNull();
+ expect(createPropertyPurchase).toHaveBeenCalledTimes(1);
+});
+
+test('processing paperwork retains its real Vault action without claiming the text is ready', async () => {
+ getPropertyPurchases.mockResolvedValue([{...purchase,evidence:{status:'processing',documentId:55,documentName:'Garage purchase.pdf'}}]);
+ view(); expect(await screen.findByText(/document text is still being processed/)).toBeVisible();
+ expect(screen.getByRole('link',{name:'Open Garage purchase.pdf in Vault'})).toHaveAttribute('href','/documents?preview=55');
+});
+test('unavailable paperwork exposes neither a stale source name nor an active source link', async () => {
+ getPropertyPurchases.mockResolvedValue([{...purchase,evidence:{status:'unavailable',documentId:55,documentName:'Private removed.pdf'}}]);
+ view(); expect(await screen.findByText('Linked purchase paperwork is no longer available.')).toBeVisible();
+ expect(screen.queryByText(/Private removed/)).toBeNull();
+ expect(screen.queryByRole('link',{name:/Open.*in Vault/})).toBeNull();
 });
