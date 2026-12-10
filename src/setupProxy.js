@@ -10,6 +10,14 @@ const loopback = (value, fallback) => {
   return `http://127.0.0.1:${port}`;
 };
 
+const safeInsurerApiPath = (url) => {
+  try {
+    const path = decodeURIComponent(url.split("?")[0]);
+    return /^\/api\//.test(path) && !/[\\\r\n%]/.test(path) &&
+      !path.split("/").some(segment => segment === "." || segment === "..");
+  } catch { return false; }
+};
+
 const sameOriginDemoRequest = (req, port, header) => {
   const host = req.get("host");
   return req.socket.remoteAddress === "127.0.0.1" &&
@@ -20,7 +28,9 @@ const sameOriginDemoRequest = (req, port, header) => {
 
 module.exports = app => {
   const investorDemo = process.env.REACT_APP_LOCAL_INVESTOR_DATA_ROOM === "true";
+  const dedicatedInsurer = process.env.REACT_APP_LOCAL_INSURER_API === "true";
   if (process.env.HOMETRUTH_PREVIEW_API_PROXY !== "true") {
+    if (dedicatedInsurer) throw new Error("The insurer preview requires its same-origin proxy.");
     if (investorDemo) throw new Error("The investor Data Room requires the same-origin demo proxy.");
     return;
   }
@@ -34,6 +44,13 @@ module.exports = app => {
   if (investorDemo && (!isLocalDemo || process.env.REACT_APP_API_BASE_URL ||
       !investorPort || investorPort === "8005")) {
     throw new Error("The investor Data Room requires a loopback demo server and a dedicated investor API port.");
+  }
+
+  if (dedicatedInsurer && (!isLocalDemo || process.env.REACT_APP_API_BASE_URL ||
+      process.env.REACT_APP_LOCAL_INSURER_PREVIEW !== "true" ||
+      process.env.HOMETRUTH_LOCAL_INSURER_API_PORT !== "8364" ||
+      !process.env.HOMETRUTH_LOCAL_INSURER_MANIFEST)) {
+    throw new Error("The insurer preview requires a loopback demo, its manifest and the dedicated 8364 API.");
   }
 
   if (isLocalDemo) {
@@ -61,6 +78,30 @@ module.exports = app => {
         core, port,
       });
     }
+    const insurerCore = dedicatedInsurer ? "http://127.0.0.1:8364" : core;
+    if (dedicatedInsurer) {
+      app.use("/_local/insurer-api", (req, res, next) => {
+        const host = req.get("host");
+        if (req.socket.remoteAddress !== "127.0.0.1" ||
+            ![`localhost:${port}`, `127.0.0.1:${port}`].includes(host) ||
+            req.get("sec-fetch-site") !== "same-origin" ||
+            (req.get("origin") && req.get("origin") !== `http://${host}`) ||
+            !/^Bearer [A-Za-z0-9._-]+$/.test(req.get("authorization") || "")) {
+          return res.status(403).json({ message: "Local insurer preview access is unavailable." });
+        }
+        if (!safeInsurerApiPath(req.url)) return res.sendStatus(400);
+        res.set("Cache-Control", "no-store");
+        next();
+      }, createProxyMiddleware({
+        target: insurerCore, changeOrigin: true,
+        pathRewrite: { "^/_local/insurer-api": "" },
+        onProxyReq(proxyReq, req) {
+          proxyReq.setHeader("authorization", req.get("authorization").slice(7));
+          proxyReq.removeHeader("cookie");
+        },
+        onProxyRes(proxyRes) { delete proxyRes.headers["set-cookie"]; },
+      }));
+    }
     const insurerManifest = process.env.HOMETRUTH_LOCAL_INSURER_MANIFEST;
     if (process.env.REACT_APP_LOCAL_INSURER_PREVIEW === "true" && insurerManifest) {
       for (const [role, field, identity] of [
@@ -71,7 +112,7 @@ module.exports = app => {
       ]) {
         const email = identity + ".insurer.demo@example.invalid";
         serveLocalCustomerLogin(app, {
-          name: "insurer-" + role, email, core, port,
+          name: "insurer-" + role, email, core: insurerCore, port,
           getPassword: async () => {
             const manifest = JSON.parse(await readFile(insurerManifest, "utf8"));
             if (manifest.synthetic !== true || manifest.programmeKey !== "kan25-insurer-preview-v1" ||

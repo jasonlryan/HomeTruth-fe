@@ -23,14 +23,16 @@ export default function SponsorReviewReport({ report, definitions, syntheticInsu
         <p>{partition.eligibleParticipants} eligible participants · Each rate uses this denominator.</p>
         {taskVisible && <p>Task response includes completion, dismissal and marking a task not relevant. It does not show that maintenance was completed or risk reduced.</p>}
         <div className="sponsor-review-table-wrap"><table><caption>Recorded engagement by distinct participant</caption>
-          <thead><tr><th scope="col">Measure</th><th scope="col">Participants / rate</th><th scope="col">Coverage</th></tr></thead>
+          <thead><tr><th scope="col">Measure</th><th scope="col">Participants</th><th scope="col">Share of eligible participants</th></tr></thead>
           <tbody>{partition.metrics.map((metric) => {
             const definition = definitions?.metrics?.find((item) => item.key === metric.key);
-            return <tr key={metric.key}><th scope="row">{definition?.label || metric.key}</th><td>{metric.state === "measured" && metric.count != null && metric.rate != null ? `${metric.count} · ${metric.rate}%` : "Protected"}</td><td>{definition?.coverage || "Not supplied"}</td></tr>;
+            return <tr key={metric.key}><th scope="row">{metric.key === "activation" ? "Recorded signup" : definition?.label || metric.key}</th>{metric.state === "measured" && metric.count != null && metric.rate != null
+              ? <><td>{metric.count}</td><td>{metric.rate}%</td></>
+              : <td colSpan={2}>Protected</td>}</tr>;
           })}</tbody>
         </table></div>
       </>}
-      <div className="sponsor-review-next"><h4>Next decision</h4><p>{taskVisible ? "Review whether the task prompts are useful before deciding to renew, expand or stop. Discuss the meaning of task responses with the programme manager; these figures alone do not establish impact." : "Confirm the available evidence and its limitations with the programme manager before deciding to renew, expand or stop."}</p></div>
+      <div className="sponsor-review-next"><h4>Next decision</h4><p>{taskVisible ? "Before funding another cohort, ask homeowners to find the record behind a reminder and explain what they would do next. Use that evidence to decide whether to keep or revise the prompt." : "Confirm the available evidence and its limitations with the programme manager before deciding to renew, expand or stop."}</p></div>
     </section>; })}
     <section><h4>Definitions and privacy boundary</h4>
       <p>Minimum group: {definitions?.minimumParticipants ?? "Not supplied"}. Non-zero metric cells and complements below {definitions?.minimumCell ?? "the approved threshold"} are protected.</p>

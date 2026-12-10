@@ -1,6 +1,8 @@
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import PartnerEvidencePanel from "../components/PartnerEvidencePanel";
 import HTGlyph from "../components/HTGlyph";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getPartnerProgramme,
   getPartnerProgrammeAudit,
@@ -134,7 +136,7 @@ function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy, expa
             <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
               <HTGlyph name="analytics" size={19} className="text-[var(--color-accent)]" />
               <h3 className="mt-3 font-bold text-[var(--color-text-default)]">{entry.capabilities?.includes("report:view") ? "Aggregate evidence" : "Metric definitions"}</h3>
-              <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">{entry.capabilities?.includes("report:view") ? "Review consent-filtered monthly campaign evidence below." : "Review the definitions and privacy thresholds used for reporting."}</p>
+              <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">{entry.capabilities?.includes("report:view") ? "Review consent-filtered monthly campaign evidence above." : "Review the definitions and privacy thresholds used for reporting."}</p>
             </section>
             <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
               <HTGlyph name="document-locked" size={19} className="text-[var(--color-secondary)]" />
@@ -151,72 +153,105 @@ function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy, expa
 }
 
 export default function PartnerProgrammeWorkspace() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [programmes, setProgrammes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [auditId, setAuditId] = useState(null);
   const [error, setError] = useState("");
+  const request = useRef(0);
 
-  const load = useCallback(async () => {
+  const openProgramme = useCallback(async (entry, version = ++request.current) => {
+    setBusyId(entry.programme.id);
+    setOpenId(null);
+    setError("");
     try {
-      setLoading(true);
-      setOpenId(null);
-      setError("");
-      setProgrammes(await getPartnerProgrammes());
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || "Partner programmes could not be loaded.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const openProgramme = async (entry) => {
-    try {
-      setBusyId(entry.programme.id);
-      setOpenId(null);
-      setError("");
+      // Listing an assignment is not authority to show its report. Recheck detail.
       const current = await getPartnerProgramme(entry.programme.id);
+      if (version !== request.current) return;
       setProgrammes((items) => items.map((item) => item.programme.id === current.programme.id ? current : item));
       setOpenId(current.programme.id);
     } catch (requestError) {
-      const accessError =
-        requestError.response?.data?.message ||
-        "Programme access is no longer available.";
+      if (version !== request.current) return;
+      const accessError = requestError.response?.data?.message || "Programme access is no longer available.";
       try {
-        setProgrammes(await getPartnerProgrammes());
+        const current = await getPartnerProgrammes();
+        if (version !== request.current) return;
+        setProgrammes(current);
       } catch {
-        // Preserve the authoritative access denial even if the refresh also fails.
+        // Keep the authoritative detail denial if refreshing access also fails.
       }
-      setError(accessError);
+      if (version === request.current) setError(accessError);
     } finally {
-      setBusyId(null);
+      if (version === request.current) setBusyId(null);
     }
+  }, []);
+
+  const load = useCallback(async () => {
+    const version = ++request.current;
+    setLoading(true);
+    setOpenId(null);
+    setAuditId(null);
+    setBusyId(null);
+    setError("");
+    try {
+      const current = await getPartnerProgrammes();
+      if (version !== request.current) return;
+      setProgrammes(current);
+      setLoading(false);
+      const only = current.length === 1 ? current[0] : null;
+      if (only?.role === "sponsor" && programmeAccessState(only).operational && only.capabilities?.includes("programme:view")) {
+        await openProgramme(only, version);
+      }
+    } catch (requestError) {
+      if (version !== request.current) return;
+      setProgrammes([]);
+      setError(requestError.response?.data?.message || "Partner programmes could not be loaded.");
+    } finally {
+      if (version === request.current) setLoading(false);
+    }
+  }, [openProgramme]);
+
+  useEffect(() => {
+    load();
+    return () => { request.current += 1; };
+  }, [load]);
+
+  const closeProgramme = () => {
+    request.current += 1;
+    setBusyId(null);
+    setOpenId(null);
   };
+  const signOut = () => {
+    request.current += 1;
+    logout();
+    navigate("/login", { replace: true });
+  };
+  const accountName = user?.name || [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.email || "Signed-in account";
 
   return (
-    <main className="min-h-screen bg-[color-mix(in_srgb,var(--color-accent)_4%,var(--color-surface-default))] px-4 py-6 sm:px-8 lg:px-12">
-      <div className="mx-auto max-w-6xl">
-        <header className={`${surface} relative overflow-hidden p-6 sm:p-8`}>
-          <div className="absolute inset-y-0 left-0 w-1 bg-ht-gradient-warm" />
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="text-sm font-bold text-[var(--color-secondary)]">Governed partner workspace</p>
-              <h1 className="mt-1 text-3xl font-bold text-[var(--color-text-default)]">Your partner programmes</h1>
-              <p className="mt-3 max-w-3xl leading-6 text-[var(--color-text-muted)]">Access is assigned per programme and enforced by HomeTruth. Partner value comes from privacy-protected aggregate evidence—not access to a homeowner’s record.</p>
-            </div>
-            <button type="button" className={secondaryButton} onClick={load} disabled={loading}><HTGlyph name="refresh" size={17} className={loading ? "animate-spin" : ""} /> Refresh access</button>
+    <div className="min-h-screen bg-[color-mix(in_srgb,var(--color-accent)_4%,var(--color-surface-default))] text-[var(--color-text-default)]">
+      <header className="border-b border-[var(--color-border-default)] bg-[var(--color-surface-default)]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-8">
+          <Link to="/" aria-label="HomeTruth home" className="shrink-0"><img src="/assets/homepage/brand/hometruth-logo.svg" alt="HomeTruth" className="h-8 w-auto" /></Link>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
+            <Link to="/" className="underline underline-offset-4">Back to HomeTruth</Link>
+            <span className="max-w-64 break-words text-[var(--color-text-muted)]">{accountName}</span>
+            <button type="button" className={secondaryButton} onClick={signOut}>Sign out</button>
           </div>
-        </header>
-
-        <section className={`${surface} mt-5 flex items-start gap-4 p-5`} aria-label="Privacy boundary">
-          <span className="flex h-11 w-11 flex-none items-center justify-center rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--color-success)_12%,var(--color-surface-default))] text-[var(--color-success)]"><HTGlyph name="consent" size={22} /></span>
-          <div><h2 className="font-bold text-[var(--color-text-default)]">Aggregate-only by default</h2><p className="mt-1 text-sm leading-6 text-[var(--color-text-muted)]">Every programme is isolated. Access to one programme never grants access to another, and no role shown here permits individual homeowner data.</p></div>
-        </section>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-10">
+        <div className="flex flex-col gap-5 border-b border-[var(--color-border-default)] pb-7 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-bold text-[var(--color-secondary)]">HomeTruth for partners</p>
+            <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Programme review</h1>
+            <p className="mt-3 max-w-2xl leading-6 text-[var(--color-text-muted)]">Understand how people are using your programme, with consent-filtered group evidence.</p>
+          </div>
+          <button type="button" className={secondaryButton} onClick={load} disabled={loading}><HTGlyph name="refresh" size={17} className={loading ? "animate-spin" : ""} /> Refresh access</button>
+        </div>
 
         {error && <div role="alert" className="mt-5 flex gap-2 rounded-[var(--radius-md)] border border-[var(--color-action-primary)] bg-[color-mix(in_srgb,var(--color-action-primary)_8%,var(--color-surface-default))] p-4 text-sm"><HTGlyph name="warning" size={18} className="text-[var(--color-action-primary)]" />{error}</div>}
 
@@ -225,12 +260,16 @@ export default function PartnerProgrammeWorkspace() {
           {loading ? (
             <div className={`${surface} mt-4 flex min-h-48 items-center justify-center text-[var(--color-text-muted)]`}><HTGlyph name="refresh" size={18} className="mr-2 animate-spin" /> Loading governed access</div>
           ) : programmes.length ? (
-            <div className="mt-4 grid gap-5">{programmes.map((entry) => <ProgrammeAccessCard key={entry.programme.id} entry={entry} selectedAudit={auditId === entry.programme.id} onAudit={(selected) => setAuditId(selected?.programme.id || null)} onOpen={openProgramme} expanded={openId === entry.programme.id} onClose={() => setOpenId(null)} busy={busyId !== null} />)}</div>
+            <div className="mt-4 grid gap-5">{programmes.map((entry) => <ProgrammeAccessCard key={entry.programme.id} entry={entry} selectedAudit={auditId === entry.programme.id} onAudit={(selected) => setAuditId(selected?.programme.id || null)} onOpen={openProgramme} expanded={openId === entry.programme.id} onClose={closeProgramme} busy={busyId !== null} />)}</div>
           ) : (
             <div className={`${surface} mt-4 flex min-h-56 flex-col items-center justify-center p-8 text-center`}><HTGlyph name="document-locked" size={32} className="text-[var(--color-secondary)]" /><h3 className="mt-4 text-lg font-bold text-[var(--color-text-default)]">No partner programme access</h3><p className="mt-2 max-w-lg text-sm leading-6 text-[var(--color-text-muted)]">Your account has no active programme assignment. A HomeTruth operator must grant access to a verified account; administrator or homeowner status does not grant it automatically.</p></div>
           )}
         </section>
-      </div>
-    </main>
+        <section className="mt-8 border-t border-[var(--color-border-default)] pt-5" aria-label="Privacy boundary">
+          <h2 className="flex items-center gap-2 text-sm font-bold"><HTGlyph name="consent" size={18} className="text-[var(--color-success)]" /> Aggregate-only programme access</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--color-text-muted)]">Your access is assigned per programme. Reports exclude individual homeowner, property, document, task and conversation records. Access to one programme never grants access to another.</p>
+        </section>
+      </main>
+    </div>
   );
 }

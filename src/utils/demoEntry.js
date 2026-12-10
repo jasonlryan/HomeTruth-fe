@@ -1,4 +1,5 @@
 import { controlCentreEnabled, isLocalDemoOrigin, investorDataRoomEnabled } from "./localDemo";
+import { clearLocalInsurerSession } from "./localInsurerSession";
 import { readManualContext } from "../features/items/manualAskContext";
 
 export function localMayaEntry() {
@@ -61,6 +62,7 @@ export async function startDemoSession(identity = "maya") {
       "Could not open Maya’s workspace. Check the local demo API and try again.",
     );
   }
+  clearLocalInsurerSession();
   localStorage.setItem("token", token);
   localStorage.setItem("userId", user.id);
   localStorage.setItem("user_role", user.role);

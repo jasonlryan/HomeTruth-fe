@@ -17,3 +17,10 @@
 
 .sponsor-review-result { font-size: clamp(1.25rem, 3vw, 1.75rem); font-weight: 700; color: var(--color-secondary); }
 .sponsor-review-next { margin-top: 1rem; padding: 1rem; border-left: 3px solid var(--color-accent); background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface-default)); }
+
+@media (max-width: 640px) {
+  .sponsor-review table { font-size: .875rem; overflow-wrap: normal; }
+  .sponsor-review th, .sponsor-review td { padding: .625rem .125rem; word-break: normal; }
+  .sponsor-review th[scope="row"] { width: 36%; }
+  .sponsor-review th[scope="col"]:nth-child(2), .sponsor-review td { white-space: nowrap; }
+}

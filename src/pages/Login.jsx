@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { Button, Field } from "../components/homepage/HomeTruth";
 import AccountPage, { AccountPasswordField } from "../components/homepage/AccountPage";
 import { controlCentreEnabled, isLocalDemoOrigin } from "../utils/localDemo";
+import { clearLocalInsurerSession, INSURER_IDENTITIES, localInsurerApiEnabled, setLocalInsurerSession } from "../utils/localInsurerSession";
 import partnerAccounts from "../utils/localPartnerAccounts.json";
 import { demoReturnTo, localMayaEntry, localAddressLookupEnabled } from "../utils/demoEntry";
 import { getEntryPartnerInvite, HOME_RECORD_PATH, HOME_RECORD_REDIRECT } from "../utils/homeRecordEntry";
@@ -89,8 +90,13 @@ export default function Login({ comingSoon = false }) {
         throw new Error("Maya’s demo identity could not be verified. Your current account was kept.");
       }
 
+      if (localAccount?.startsWith("insurer-") &&
+          (user?.email !== INSURER_IDENTITIES[localAccount] || !["user", "customer"].includes(user?.role) || !user?.id)) {
+        throw new Error("The insurer preview identity could not be verified. Your current account was kept.");
+      }
       loginSucceeded.current = true;
       if (localAccount && signedInUser) logout();
+      clearLocalInsurerSession();
       login(token, user);
 
       if (userRole) {
@@ -105,6 +111,9 @@ export default function Login({ comingSoon = false }) {
         localStorage.setItem("require_profile", "true");
       }
       localStorage.setItem("user_email", localAccount ? user.email : email);
+      if (localAccount?.startsWith("insurer-") && localInsurerApiEnabled()) {
+        setLocalInsurerSession(localAccount, token, user);
+      }
 
       if (localAccount?.startsWith("insurer-")) {
         navigate(localAccount === "insurer-homeowner" ? "/partner/kan25-insurer-preview-v1" : "/partner-programmes", { replace: true });
