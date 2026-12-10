@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { getSurveyFindings } from './api';
-jest.mock('axios',()=>({create:jest.fn(()=>({get:jest.fn(),interceptors:{request:{use:jest.fn()}}}))}));
+jest.mock('axios',()=>({create:jest.fn(()=>({get:jest.fn(),interceptors:{request:{use:jest.fn()},response:{use:jest.fn()}}}))}));
 const client=axios.create.mock.results[0].value;
 beforeEach(()=>client.get.mockResolvedValue({data:{data:{status:'answered'}}}));
 test('refresh sends only identifiers and a bounded topic, never the private question in its URL',async()=>{

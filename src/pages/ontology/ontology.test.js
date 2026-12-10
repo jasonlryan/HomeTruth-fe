@@ -94,3 +94,33 @@ test('concern and reviewed association map implemented records with access and r
   for (const boundary of ['exact versioned source passage', 'nonblank basis', 'expected revision', 'idempotency key', 'Disputes preserve uncertainty', 'Review history grants no source access', 'distinct from source date', 'tested scope', 'neither authorship nor independence']) expect(description).toContain(boundary);
   expect(data.nodes.find(node => node.id === 'concern').description).toContain('No automatic grouping');
 });
+
+test('partner lifecycle, participation, consent, staff access and audit have separate mappings', () => {
+  const data = diagram(ontologyHtml);
+  const mappings = {
+    partner: 'partners', programme: 'partner_programmes', campaign: 'partner_campaigns',
+    cohort: 'partner_cohorts', cohortmember: 'cohort_members', consent: 'consent_records',
+    staffgrant: 'partner_programme_accesses', accessaudit: 'partner_access_audit_events',
+    programmeaudit: 'partner_programme_audit_events',
+  };
+  for (const [id, table] of Object.entries(mappings)) {
+    expect(data.nodes.find(node => node.id === id)).toEqual(expect.objectContaining({ mapping: [table], planned: false }));
+  }
+  expect(data.nodes.find(node => node.id === 'consent').description).toContain('not a staff access grant');
+  expect(data.nodes.find(node => node.id === 'staffgrant').description).toContain('Auditor definitions-only');
+  expect(data.nodes.find(node => node.id === 'cohortmember').description).toContain('not distinct homes');
+  for (const [source, target] of [['person', 'partner'], ['cohortmember', 'partner'], ['partner', 'consent']]) {
+    expect(data.edges.some(edge => edge.source === source && edge.target === target)).toBe(false);
+  }
+});
+
+test('partner relationships preserve every relevant atlas FK without inventing direct consent programme links', () => {
+  const concepts = diagram(ontologyHtml);
+  const schema = diagram(databaseHtml);
+  const ids = { partners: 'partner', partner_programmes: 'programme', partner_campaigns: 'campaign', partner_cohorts: 'cohort', cohort_members: 'cohortmember', consent_records: 'consent', partner_programme_accesses: 'staffgrant', partner_access_audit_events: 'accessaudit', partner_programme_audit_events: 'programmeaudit', pilot_events: 'pilotevent', users: 'person', properties: 'property' };
+  for (const edge of schema.edges.filter(edge => ids[edge.source] && !['users', 'properties'].includes(edge.source) && ids[edge.target])) {
+    expect(concepts.edges).toContainEqual(expect.objectContaining({ source: ids[edge.source], target: ids[edge.target], label: expect.stringContaining(`${edge.col} → ${edge.target}.${edge.targetCol}`), planned: false }));
+  }
+  expect(concepts.edges.some(edge => edge.source === 'consent' && ['programme', 'campaign', 'staffgrant'].includes(edge.target))).toBe(false);
+  expect(ontologyHtml).toContain(`${concepts.nodes.length} concepts · ${concepts.edges.length} relationships`);
+});

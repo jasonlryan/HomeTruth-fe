@@ -38,3 +38,16 @@ test("authenticated handover renders without changing recipient identity", () =>
   );
   expect(screen.getByText("Receipt")).toBeVisible();
 });
+
+
+test("direct partner entry resumes the partner workspace after sign-in", () => {
+  mockLocation = { pathname: "/partner-programmes", search: "?review=1" };
+  render(<ProtectedRoute />);
+  expect(screen.getByRole("status")).toHaveTextContent("/login?" + new URLSearchParams({ redirect: "/partner-programmes?review=1" }));
+});
+
+test("ordinary signed-out routes keep their existing login destination", () => {
+  mockLocation = { pathname: "/dashboard", search: "" };
+  render(<ProtectedRoute />);
+  expect(screen.getByRole("status")).toHaveTextContent("/login");
+});
