@@ -1139,3 +1139,17 @@ export const resumeConcernQuestion = async (question, chatHistoryId, conversatio
   });
   return response.data?.data;
 };
+
+// A reported acquisition belongs to a home; attaching paperwork is a later write.
+export const getPropertyPurchases = async propertyId => {
+  const res = await api.get(`/api/property-records/${encodeURIComponent(propertyId)}/purchases`);
+  return res.data?.data?.purchases || [];
+};
+export const createPropertyPurchase = async (propertyId, payload) => {
+  const res = await api.post(`/api/property-records/${encodeURIComponent(propertyId)}/purchases`, payload);
+  return res.data?.data?.purchase;
+};
+export const updatePropertyPurchase = async (propertyId, purchaseId, payload) => {
+  const res = await api.patch(`/api/property-records/${encodeURIComponent(propertyId)}/purchases/${encodeURIComponent(purchaseId)}`, payload);
+  return res.data?.data?.purchase;
+};

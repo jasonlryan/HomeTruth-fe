@@ -7,7 +7,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import PageTitle from "../components/PageTitle";
 import { Status } from "../components/homepage/HomeTruth";
 import "../components/workspace.css";
-import { getUserDocuments, getFollowUpPassage, getUserDocumentRecord, deleteDocument, uploadDocument } from "../api/api";
+import { getUserDocuments, getFollowUpPassage, getUserDocumentRecord, deleteDocument, uploadDocument, updatePropertyPurchase } from "../api/api";
 
 const positiveId = value => /^(?:[1-9]\d*)$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
 
@@ -28,6 +28,11 @@ export default function Documents() {
   const fromControlCentre = Boolean(followUpId || state?.fromControlCentre);
   const [passageResult, setPassageResult] = useState(null);
   const hasSourceProperty = Number.isSafeInteger(sourcePropertyId) && sourcePropertyId > 0;
+  const purchaseId = stateMatchesAccount && hasSourceProperty ? positiveId(state?.purchaseId) : null;
+  const purchaseVersion = purchaseId ? positiveId(state?.purchaseVersion) : null;
+  const purchaseContext = Boolean(purchaseId && purchaseVersion);
+  const linkedPurchaseVersion = useRef(purchaseVersion);
+  useEffect(() => { linkedPurchaseVersion.current = purchaseVersion; }, [purchaseVersion, purchaseId, sourcePropertyId, userId]);
   const returnState = followUpId && hasSourceProperty ? { sourcePropertyId, sourceUserId: userId, fromControlCentre: true } : state;
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("earliest"); // "earliest" | "latest" | "name"
@@ -76,7 +81,7 @@ export default function Documents() {
     setSuccessMessage(null);
     setError(null);
     setProcessingMessage(null);
-  }, [sourcePropertyId, followUpId]);
+  }, [sourcePropertyId, followUpId, purchaseId, purchaseVersion]);
 
   // Fetch documents
   const fetchDocuments = useCallback(async () => {
@@ -214,6 +219,16 @@ export default function Documents() {
       setError("The upload home could not be verified. Reopen Vault from your home record or Control centre.");
       return;
     }
+    if (state?.purchaseId != null && !purchaseContext) {
+      setError("The purchase could not be verified. Reopen Add purchase paperwork from your home record.");
+      return;
+    }
+    if (purchaseContext && files.length !== 1) {
+      setError("Choose one purchase document to link to this garage.");
+      return;
+    }
+    const linkErrors = [];
+    let purchaseLinked = false;
     const failures = [];
     const validFiles = Array.from(files).filter(file => {
       const valid = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/jpg"].includes(file.type) && file.size <= 10 * 1024 * 1024;
@@ -243,6 +258,17 @@ export default function Documents() {
         if (response?.success === true && result?.status === "success" && saved &&
             (!hasSourceProperty || Number(saved.property_link?.propertyId) === sourcePropertyId)) {
           succeeded.push(file.name);
+          if (purchaseContext) {
+            try {
+              const purchase = await updatePropertyPurchase(sourcePropertyId, purchaseId, {version:linkedPurchaseVersion.current, documentId:saved.id});
+              if (!current()) return;
+              linkedPurchaseVersion.current = purchase.version;
+              purchaseLinked = true;
+            } catch (linkError) {
+              if (!current()) return;
+              linkErrors.push(linkError?.response?.data?.message || "The purchase link could not be saved. Return to the garage purchase and choose this document from Vault.");
+            }
+          }
           if (saved.search_index_available === false) unavailableForSearch.push(file.name);
           else if (saved.search_index_complete === false) incompleteSearch.push(file.name);
         } else {
@@ -263,8 +289,8 @@ export default function Documents() {
       unavailableForSearch.length ? `Search is currently unavailable for: ${unavailableForSearch.join(", ")}.` : "",
       incompleteSearch.length ? `Search is available for only part of: ${incompleteSearch.join(", ")}.` : "",
     ].filter(Boolean).join(" ");
-    setSuccessMessage(succeeded.length ? `Successfully uploaded ${succeeded.length} file(s): ${succeeded.join(", ")}${searchNotes ? `. ${searchNotes}` : ""}` : null);
-    setError(failures.length ? `Could not upload: ${failures.join(", ")}.${failureDetails.length ? ` ${failureDetails.join(" ")}` : ""}` : null);
+    setSuccessMessage(succeeded.length ? `${purchaseLinked ? "Purchase paperwork linked. " : ""}Successfully uploaded ${succeeded.length} file(s): ${succeeded.join(", ")}${searchNotes ? `. ${searchNotes}` : ""}` : null);
+    setError([failures.length ? `Could not upload: ${failures.join(", ")}.${failureDetails.length ? ` ${failureDetails.join(" ")}` : ""}` : "", linkErrors.length ? `Uploaded to Vault, but not linked to the purchase: ${linkErrors.join(" ")}` : ""].filter(Boolean).join(" ") || null);
     setUploadedFiles([]);
     setLoading(false);
     setProcessingMessage(null);
@@ -374,8 +400,8 @@ export default function Documents() {
         <header className="ht-workspace-title-row">
           <PageTitle>Vault</PageTitle>
           {hasSourceProperty && (
-            <Link className="ht-workspace-control" to={fromControlCentre ? `/control-centre?propertyId=${sourcePropertyId}` : `/property-profile?propertyId=${sourcePropertyId}#property-next-actions`}>
-              <HTGlyph name="arrow-left" size={16} /> {fromControlCentre ? "Back to Control centre" : "Back to home record"}
+            <Link className="ht-workspace-control" to={purchaseContext ? `/property-profile?propertyId=${sourcePropertyId}#purchase-${purchaseId}` : fromControlCentre ? `/control-centre?propertyId=${sourcePropertyId}` : `/property-profile?propertyId=${sourcePropertyId}#property-next-actions`}>
+              <HTGlyph name="arrow-left" size={16} /> {purchaseContext ? "Back to garage purchase" : fromControlCentre ? "Back to Control centre" : "Back to home record"}
             </Link>
           )}
         </header>
@@ -386,6 +412,8 @@ export default function Documents() {
         {followUpId && hasSourceProperty && !activePassage && (
           <p role="status" className="ht-workspace-state mb-4">Opening the saved passage…</p>
         )}
+
+        {purchaseContext && <p className="ht-workspace-state mb-4">Add one document for {state.purchaseLabel || 'your garage purchase'}. It will be saved in this home’s Vault and linked to the purchase. Linking a document does not verify ownership.</p>}
 
         {/* Search + Filter + Sort */}
         <div className="mb-8">
@@ -561,7 +589,7 @@ export default function Documents() {
           <p>Drag and drop documents here, or choose files.</p>
           <p className="ht-workspace-muted">PDF, DOCX or JPG · up to 10 MB each</p>
           <button type="button" className="ht-workspace-control" onClick={() => fileInputRef.current?.click()}>Choose files</button>
-          <input ref={fileInputRef} type="file" multiple accept=".pdf,.docx,.jpg,.jpeg" onChange={handleFileInput} hidden />
+          <input ref={fileInputRef} type="file" multiple={!purchaseContext} accept=".pdf,.docx,.jpg,.jpeg" onChange={handleFileInput} hidden />
         </section>
 
         {/* Uploaded (local) list */}
