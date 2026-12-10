@@ -40,7 +40,7 @@ test('unknown versions and non-synthetic pilot payloads are not interpreted',()=
 });
 
 test('never renders an expansion bound for a nonpositive comparison even if the payload proposes it',()=>{
- const {container}=render(<WaterPilotEvidence pilot={{...pilot,comparison:{...pilot.comparison,additionalReadyHouseholds:0},decision:{...pilot.decision,nextCohortMaximum:93751}}}/>);
+ const {container}=render(<WaterPilotEvidence pilot={{...pilot,comparison:{...pilot.comparison,additionalReadyHouseholds:0},decision:{...pilot.decision,nextCohortMaximum:93751,reason:'93751 households should expand.'}}}/>);
  expect(screen.getByText('Insufficient evidence for expansion.')).toBeInTheDocument();expect(container).not.toHaveTextContent('93751');
 });
 
@@ -68,4 +68,12 @@ test('a protected arm suppresses the whole block to prevent reconstruction acros
 test('an incomplete comparison block cannot disclose a proposed expansion or derived values',()=>{
  const {container}=render(<WaterPilotEvidence pilot={{...pilot,arms:[],decision:{...pilot.decision,nextCohortMaximum:93751}}}/>);
  expect(container).not.toHaveTextContent('93751');expect(container.querySelector('table')).toBeNull();expect(container).not.toHaveTextContent('£500');
+});
+
+test('a privacy-suppressed comparison also hides its reconstructable source rows and arm costs',()=>{
+ const {container}=render(<WaterPilotEvidence pilot={{...pilot,comparison:{...pilot.comparison,state:'suppressed'}}}/>);
+ expect(container.querySelector('table')).toBeNull();expect(container).not.toHaveTextContent('15 of 20');expect(container).not.toHaveTextContent('£900');expect(container).not.toHaveTextContent('£400');
+ expect(screen.getByText(/Water pilot evidence is protected/)).toBeInTheDocument();
+ const printed=new DOMParser().parseFromString(printableSponsorReport(report({...pilot,comparison:{...pilot.comparison,state:'suppressed'}}),null,true),'text/html');
+ expect(printed.querySelector('table')).toBeNull();expect(printed.body.textContent).not.toContain('£900');
 });

@@ -16,17 +16,18 @@ export default function WaterPilotEvidence({ pilot }) {
     (arm.state && arm.state !== "available") || arm.readiness?.state !== "measured" ||
     arm.deliveryCost?.state !== "measured" ||
     [...(arm.evidence || []), ...(arm.helpReasons || [])].some(cell => cell.state !== "measured"));
-  if (pilot.state !== "available" || !validArms || protectedArm) return <section aria-label="Water pilot evidence">
+  if (pilot.state !== "available" || !validArms || protectedArm || pilot.comparison?.state === "suppressed") return <section aria-label="Water pilot evidence">
     <h4>{pilot.label || "Synthetic escape-of-water pilot"}</h4>
     <p>{pilot.state === "no_data" ? "No eligible household observations are available for this pilot." : "Water pilot evidence is protected. No household totals, comparisons or expansion figures are available."}</p>
   </section>;
   const arms = Array.isArray(pilot.arms) ? pilot.arms : [];
   const comparison = pilot.comparison;
   const comparable = comparison?.state === "measured";
-  const decisionKnown = comparable && ["bounded_test", "revise_test", "do_not_expand", "insufficient_evidence"].includes(pilot.decision?.key);
   const bounded = comparable && pilot.decision?.key === "bounded_test" &&
     numeric(comparison.additionalReadyHouseholds) && comparison.additionalReadyHouseholds > 0 &&
     numeric(pilot.decision.nextCohortMaximum) && pilot.decision.nextCohortMaximum > 0;
+  const decisionKnown = comparable && ["bounded_test", "revise_test", "do_not_expand", "insufficient_evidence"].includes(pilot.decision?.key) &&
+    (pilot.decision.key !== "bounded_test" || bounded);
   const categoryRows = field => [...new Map(arms.flatMap(arm => (arm[field] || []).map(cell => [cell.key, cell.label]))).entries()];
   return <section className="water-pilot" aria-label="Water pilot evidence">
     <h4>{pilot.label || "Synthetic escape-of-water pilot"}</h4>
