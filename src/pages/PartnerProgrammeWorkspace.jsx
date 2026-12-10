@@ -122,6 +122,7 @@ function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy, expa
         )}
 
         {expanded && <>
+          {state.operational && <PartnerEvidencePanel key={`${entry.programme.id}:${entry.role}`} entry={entry} loadOnOpen />}
           <div className="mt-5 grid gap-3 md:grid-cols-3">
             <section className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4">
               <HTGlyph name="consent" size={19} className="text-[var(--color-success)]" />
@@ -141,7 +142,7 @@ function ProgrammeAccessCard({ entry, selectedAudit, onAudit, onOpen, busy, expa
               <p className="mt-2 text-sm leading-5 text-[var(--color-text-muted)]">Individual homeowner, property, document, task, profile, chat and event records.</p>
             </section>
           </div>
-          {state.operational && <PartnerEvidencePanel key={`${entry.programme.id}:${entry.role}`} entry={entry} loadOnOpen />}
+
         </>}
         {selectedAudit && <AuditPanel entry={entry} onClose={() => onAudit(null)} />}
       </div>

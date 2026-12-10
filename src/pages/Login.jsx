@@ -106,6 +106,11 @@ export default function Login({ comingSoon = false }) {
       }
       localStorage.setItem("user_email", localAccount ? user.email : email);
 
+      if (localAccount?.startsWith("insurer-")) {
+        navigate(localAccount === "insurer-homeowner" ? "/partner/kan25-insurer-preview-v1" : "/partner-programmes", { replace: true });
+        return;
+      }
+
       if (partnerAccounts.some(account => account.name === localAccount) || (localAdmin && localDestination)) {
         navigate(localAdmin ? localDestination : "/partner-programmes", { replace: true });
         return;
@@ -188,7 +193,9 @@ export default function Login({ comingSoon = false }) {
     process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
   const showLocalAnalyst = (process.env.REACT_APP_LOCAL_ANALYST_LOGIN === "true" || showLocalPartnerRoles) &&
     process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
-  const switchingLocalAccount = (showLocalMaya || showLocalAdmin || showLocalAnalyst || showLocalPartnerRoles) && searchParams.get("switch") === "1";
+  const showInsurerPreview = process.env.REACT_APP_LOCAL_INSURER_PREVIEW === "true" &&
+    process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
+  const switchingLocalAccount = (showInsurerPreview || showLocalMaya || showLocalAdmin || showLocalAnalyst || showLocalPartnerRoles) && searchParams.get("switch") === "1";
   if (checkingSession) return null;
   if (signedInUser && !loginSucceeded.current && !switchingLocalAccount) {
     if (comingSoon) return <Navigate to={comingSoonDestination(signedInUser)} replace />;
@@ -217,11 +224,20 @@ export default function Login({ comingSoon = false }) {
         {error && <p className="ht-error" role="alert">{error}</p>}
         <Button variant="cyan" type="submit" pending={pending}>{pending ? "Logging in…" : "Log in"}</Button>
       </form>
-      {(showLocalAdmin || showLocalMaya || showLocalAnalyst || showLocalPartnerRoles) && (
+      {(showInsurerPreview || showLocalAdmin || showLocalMaya || showLocalAnalyst || showLocalPartnerRoles) && (
         <section className="ht-demo-accounts" aria-label="Local demo sign-in">
           <h2>Explore the demo as…</h2>
           {localAddressLookupEnabled() && <a className="ht-workspace-link" href="/demo?to=address-lookup">Try the synthetic address lookup (read-only)</a>}
           <p>Switch between synthetic accounts. Each view uses that account’s existing permissions.</p>
+          {showInsurerPreview && <div className="ht-demo-account-group">
+            <h3>Harbour Mutual insurer preview</h3>
+            <div className="ht-journey-actions">
+              {[["sponsor", "Programme sponsor"], ["homeowner", "Robin · homeowner"],
+                ["analyst", "Programme analyst"], ["auditor", "Privacy auditor"]].map(([role, label]) => (
+                <Button key={role} variant="secondary" disabled={pending} onClick={() => signIn("insurer-" + role)}>{label}</Button>
+              ))}
+            </div>
+          </div>}
           {showLocalMaya && <div className="ht-demo-account-group">
             <h3>Homeowner</h3>
             <Button variant="secondary" disabled={pending} onClick={() => (continuingPropertyClaim || (guestSessionId && redirectTo === "/ask-ai")) ? signIn("maya") : navigate(demoDestination)}>Log in as Maya</Button>

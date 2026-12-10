@@ -61,6 +61,28 @@ module.exports = app => {
         core, port,
       });
     }
+    const insurerManifest = process.env.HOMETRUTH_LOCAL_INSURER_MANIFEST;
+    if (process.env.REACT_APP_LOCAL_INSURER_PREVIEW === "true" && insurerManifest) {
+      for (const [role, field, identity] of [
+        ["sponsor", "sponsorEmail", "sponsor"],
+        ["analyst", "analystEmail", "analyst"],
+        ["auditor", "auditorEmail", "privacy_auditor"],
+        ["homeowner", "homeownerEmail", "homeowner"],
+      ]) {
+        const email = identity + ".insurer.demo@example.invalid";
+        serveLocalCustomerLogin(app, {
+          name: "insurer-" + role, email, core, port,
+          getPassword: async () => {
+            const manifest = JSON.parse(await readFile(insurerManifest, "utf8"));
+            if (manifest.synthetic !== true || manifest.programmeKey !== "kan25-insurer-preview-v1" ||
+                manifest[field] !== email || typeof manifest.password !== "string" || manifest.password.length < 32) {
+              throw new Error("Insurer preview unavailable");
+            }
+            return manifest.password;
+          },
+        });
+      }
+    }
     const partnerFixture = process.env.HOMETRUTH_LOCAL_PARTNER_EVIDENCE_FILE;
     for (const { name, email } of partnerAccounts) {
       const enabled = name === "analyst"

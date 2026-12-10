@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isLocalDemoOrigin } from "../utils/localDemo";
 import HTGlyph from "./HTGlyph";
+import SponsorReviewReport, { printableSponsorReport } from "./SponsorReviewReport";
 import {
   exportPartnerEvidence,
   getPartnerEvidence,
@@ -19,10 +20,11 @@ const input =
   "min-h-11 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-surface-default)] px-3 text-sm";
 
 export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
+  const syntheticInsurer = isLocalDemoOrigin() && entry.programme.programmeKey === "kan25-insurer-preview-v1";
   const canView = entry.capabilities?.includes("report:view");
   const canExport = entry.capabilities?.includes("report:export");
   const [initialMonth] = useState(() =>
-    isLocalDemoOrigin() && entry.programme.programmeKey === "ht331-synthetic-evidence-v1"
+    isLocalDemoOrigin() && ["ht331-synthetic-evidence-v1", "kan25-insurer-preview-v1"].includes(entry.programme.programmeKey)
       ? "2026-10" : lastCompleteMonth()
   );
   const [month, setMonth] = useState(initialMonth);
@@ -32,6 +34,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [printDocument, setPrintDocument] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const request = useRef(0);
@@ -56,6 +59,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
     request.current += 1;
     setLoading(false);
     setReport(null);
+    setPrintDocument(null);
     setError("");
     setNotice("");
   };
@@ -63,6 +67,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
     const current = ++request.current;
     setLoading(true);
     setReport(null);
+    setPrintDocument(null);
     setError("");
     setNotice("");
     try {
@@ -85,14 +90,26 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
     if (loadOnOpen && canView) load({ month: initialMonth });
   }, [load, loadOnOpen, canView, initialMonth]);
 
-  const download = async () => {
+  const download = async (print = false) => {
     const current = request.current;
+    setPrintDocument(null);
     setExporting(true);
     setError("");
     setNotice("");
     try {
       const data = await exportPartnerEvidence(entry.programme.id, filters());
       if (request.current !== current) return;
+      if (data.state !== "available") {
+        setReport(null);
+        setPrintDocument(null);
+        setError("Programme reporting awaits product and privacy approval. No report can be exported.");
+        return;
+      }
+      if (print) {
+        setReport(data);
+        setPrintDocument(printableSponsorReport(data, data.definitions || definitions, syntheticInsurer));
+        return;
+      }
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
       );
@@ -107,6 +124,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
     } catch (failure) {
       if (request.current === current) {
         setReport(null);
+        setPrintDocument(null);
         setError(
           failure.response?.data?.message ||
             "The review pack could not be exported.",
@@ -172,15 +190,20 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
             {loading ? "Loading evidence…" : "Load evidence"}
           </button>
           {canExport && report?.state === "available" && (
+            <>
             <button
               type="button"
               className={button}
-              onClick={download}
+              onClick={() => download()}
               disabled={exporting || loading}
             >
               <HTGlyph name="download" size={16} />
               {exporting ? "Exporting…" : "Download review pack"}
             </button>
+            <button type="button" className={button} onClick={() => download(true)} disabled={exporting || loading}>
+              <HTGlyph name="download" size={16} /> Print sponsor report
+            </button>
+            </>
           )}
         </div>
       )}
@@ -206,64 +229,20 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
           participant evidence is available.
         </p>
       )}
-      {report?.state === "available" && (
-        <div className="mt-5 grid gap-4">
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Month: {report.month} · Generated{" "}
-            {new Date(report.generatedAt).toLocaleString("en-GB")}
-          </p>
-          {!report.partitions?.length && (
-            <p className="text-sm">
-              No reporting campaigns are configured for this programme.
-            </p>
-          )}
-          {report.partitions?.map((partition) => (
-            <section
-              key={partition.campaign.id}
-              className="rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-4"
-            >
-              <h4 className="font-bold">{partition.campaign.name}</h4>
-              {partition.state !== "available" ? (
-                <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-                  {partition.state === "no_data"
-                    ? "No eligible, consented participants for this month."
-                    : "Evidence is suppressed because this group is below the minimum reporting threshold."}
-                </p>
-              ) : (
-                <>
-                  <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-                    {partition.eligibleParticipants} eligible participants ·
-                    Each rate uses this denominator.
-                  </p>
-                  <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {partition.metrics.map((metric) => (
-                      <div
-                        key={metric.key}
-                        className="rounded-[var(--radius-md)] bg-[color-mix(in_srgb,var(--color-accent)_6%,var(--color-surface-default))] p-3"
-                      >
-                        <dt className="text-sm text-[var(--color-text-muted)]">
-                          {definitions?.metrics?.find(
-                            (definition) => definition.key === metric.key,
-                          )?.label || metric.key}
-                        </dt>
-                        <dd className="mt-2 text-xl font-bold">
-                          {metric.state === "suppressed"
-                            ? "Protected"
-                            : `${metric.count} · ${metric.rate}%`}
-                        </dd>
-                        <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                          {metric.state === "suppressed"
-                            ? "Small numerator or complement"
-                            : "Recorded participation"}
-                        </p>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-            </section>
-          ))}
-        </div>
+      {canView && report?.state === "available" && (
+        <SponsorReviewReport report={report} definitions={report.definitions || definitions} syntheticInsurer={syntheticInsurer} />
+      )}
+      {canExport && printDocument && (
+        <iframe
+          title="Authorised sponsor report print document"
+          className="sponsor-print-frame"
+          srcDoc={printDocument}
+          onLoad={(event) => {
+            const target = event.currentTarget.contentWindow;
+            target?.focus();
+            target?.print();
+          }}
+        />
       )}
       {definitions && (
         <details className="mt-5 text-sm">
