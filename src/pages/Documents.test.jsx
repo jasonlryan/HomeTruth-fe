@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Documents from "./Documents";
-import { getUserDocuments, getUserDocumentRecord, getFollowUpPassage, uploadDocument } from "../api/api";
+import { getUserDocuments, getUserDocumentRecord, getFollowUpPassage, uploadDocument, updatePropertyPurchase } from "../api/api";
 let mockUser = { id: 7 };
 jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: mockUser }) }));
 let mockParams;
@@ -21,6 +21,7 @@ jest.mock("../api/api", () => ({
   getUserDocumentRecord: jest.fn(),
   deleteDocument: jest.fn(),
   uploadDocument: jest.fn(),
+  updatePropertyPurchase: jest.fn(),
 }));
 jest.mock(
   "../components/DocumentWorkspace",
@@ -239,4 +240,51 @@ test("preserves an uncertain server outcome instead of suggesting another upload
   choose(container, [file()]);
   await screen.findByText(/Refresh your documents before retrying/);
   expect(uploadDocument).toHaveBeenCalledTimes(1);
+});
+
+
+test("purchase paperwork upload links the real saved Vault document without asking for purchase selection again", async () => {
+  mockParams = new URLSearchParams();
+  mockLocation = {state:{sourcePropertyId:42,sourceUserId:7,purchaseId:4,purchaseVersion:1,purchaseLabel:'Garage behind the flat'}};
+  uploadDocument.mockResolvedValue(uploaded('garage.pdf',42));
+  updatePropertyPurchase.mockResolvedValue({id:4,version:2});
+  const {container}=render(<Documents/>);
+  choose(container,[file('garage.pdf')]);
+  await screen.findByText(/Purchase paperwork linked/);
+  expect(uploadDocument.mock.calls[0][0].get('propertyId')).toBe('42');
+  expect(updatePropertyPurchase).toHaveBeenCalledWith(42,4,{version:1,documentId:55});
+  expect(screen.getByRole('link',{name:'Back to garage purchase'})).toHaveAttribute('href','/property-profile?propertyId=42#purchase-4');
+});
+test("purchase upload reports a failed association truthfully while retaining the saved Vault file", async () => {
+  mockParams = new URLSearchParams();
+  mockLocation = {state:{sourcePropertyId:42,sourceUserId:7,purchaseId:4,purchaseVersion:1}};
+  uploadDocument.mockResolvedValue(uploaded('garage.pdf',42));
+  updatePropertyPurchase.mockRejectedValue(new Error('stale purchase'));
+  const {container}=render(<Documents/>); choose(container,[file('garage.pdf')]);
+  expect(await screen.findByText(/Uploaded to Vault, but not linked to the purchase/)).toBeVisible();
+  expect(screen.getByText(/Successfully uploaded 1 file/)).toBeVisible();
+});
+test("purchase upload refuses multiple files and stale-account purchase handoffs before any write", async () => {
+  mockParams = new URLSearchParams();
+  mockLocation = {state:{sourcePropertyId:42,sourceUserId:7,purchaseId:4,purchaseVersion:1}};
+  const {container,rerender}=render(<Documents/>);
+  choose(container,[file('one.pdf'),file('two.pdf')]);
+  expect(await screen.findByText(/Choose one purchase document/)).toBeVisible();
+  mockUser={id:9}; rerender(<Documents/>); choose(container,[file('garage.pdf')]);
+  await screen.findByText(/The upload home could not be verified/);
+  expect(uploadDocument).not.toHaveBeenCalled(); expect(updatePropertyPurchase).not.toHaveBeenCalled();
+});
+
+test("changing purchase context discards an in-flight upload result before attaching it", async () => {
+  mockParams = new URLSearchParams();
+  mockLocation = {state:{sourcePropertyId:42,sourceUserId:7,purchaseId:4,purchaseVersion:1}};
+  let finish;
+  uploadDocument.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  const {container,rerender}=render(<Documents/>); choose(container,[file('garage.pdf')]);
+  await waitFor(()=>expect(uploadDocument).toHaveBeenCalledTimes(1));
+  mockLocation={state:{sourcePropertyId:42,sourceUserId:7,purchaseId:5,purchaseVersion:1}};
+  rerender(<Documents/>);
+  finish(uploaded('garage.pdf',42));
+  await waitFor(()=>expect(screen.queryByText(/Reviewing your document/)).toBeNull());
+  expect(updatePropertyPurchase).not.toHaveBeenCalled();
 });
