@@ -3,6 +3,7 @@ import { localManualAskEnabled, rememberManualContext } from "../features/items/
 import HTGlyph from "../components/HTGlyph";
 import "../components/workspace.css";
 import PageTitle from "../components/PageTitle";
+import PropertyPurchases from "../components/PropertyPurchases";
 import HomeHistory from '../components/HomeHistory';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -848,6 +849,9 @@ export default function PropertyProfile() {
               </div>
 
               <HomeHistory record={selectedRecord} />
+
+              <PropertyPurchases propertyId={selectedRecord.property.id} userId={userId} hash={location.hash}
+                canWrite={['manage', 'contribute'].includes(selectedRecord.relationship?.permissionLevel)} />
 
               <PreventionTasksPanel
                 tasks={openTasks}
