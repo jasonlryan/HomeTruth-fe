@@ -25,8 +25,10 @@
   .sponsor-review th[scope="col"]:nth-child(2), .sponsor-review td { white-space: nowrap; }
 }
 
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .sponsor-review .water-pilot table { table-layout: fixed; }
-  .sponsor-review .water-pilot td,
-  .sponsor-review .water-pilot th[scope="col"] { white-space: normal; }
+  .sponsor-review .water-pilot th[scope="col"] { width: 30%; white-space: normal; }
+  .sponsor-review .water-pilot th[scope="col"]:first-child { width: 40%; }
+  .sponsor-review .water-pilot th,
+  .sponsor-review .water-pilot td { white-space: normal; overflow-wrap: anywhere; }
 }
