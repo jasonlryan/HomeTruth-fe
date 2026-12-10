@@ -41,6 +41,7 @@ test("ordinary login remains on main and clearing the marker permits switching t
 
 test("account changes in another tab invalidate mounted insurer or main data", () => {
   expect(insurerStorageChanged({storageArea: localStorage, key: "token", oldValue: "old", newValue: "new"})).toBe(true);
+  expect(insurerStorageChanged({storageArea: localStorage, key: null, oldValue: null, newValue: null})).toBe(true);
   expect(insurerStorageChanged({storageArea: localStorage, key: "user_name", oldValue: "old", newValue: "new"})).toBe(false);
   expect(insurerStorageChanged({storageArea: sessionStorage, key: "token", oldValue: "old", newValue: "new"})).toBe(false);
 });

@@ -12,7 +12,7 @@ export const localInsurerApiEnabled = () =>
   process.env.REACT_APP_LOCAL_INSURER_PREVIEW === "true" &&
   process.env.REACT_APP_LOCAL_APPLIANCE_FLOW === "true" && isLocalDemoOrigin();
 export const insurerStorageChanged = (event) => localInsurerApiEnabled() &&
-  event.storageArea === localStorage && event.oldValue !== event.newValue &&
+  event.storageArea === localStorage && (event.key === null || event.oldValue !== event.newValue) &&
   [null, "token", "user_email", "userId", KEY].includes(event.key);
 export const clearLocalInsurerSession = () => localStorage.removeItem(KEY);
 
