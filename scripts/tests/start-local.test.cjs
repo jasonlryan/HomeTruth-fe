@@ -32,3 +32,10 @@ test('real child launch receives preview3012 even on a branch called main',()=>{
  const r=spawnSync(process.execPath,['-e',`require(${JSON.stringify(path.resolve(__dirname,'../start-local.cjs'))}).run({root:${JSON.stringify(fixture)},home:${JSON.stringify(home)},env:{GIT_BRANCH:'main'}})`],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),{port:'3012',host:'127.0.0.1'});
  }finally{fs.rmSync(fixture,{recursive:true,force:true});}
 });
+test('CLI rejects reserved port in actual main and feature git checkouts',()=>{
+ const fs=require('node:fs'),os=require('node:os');const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'kan58-branches-'));
+ try{fs.mkdirSync(path.join(fixture,'scripts'));fs.copyFileSync(path.resolve(__dirname,'../start-local.cjs'),path.join(fixture,'scripts/start-local.cjs'));fs.writeFileSync(path.join(fixture,'package.json'),JSON.stringify({scripts:{start:'node scripts/start-local.cjs'}}));
+ for(const branch of ['main','codex/preview']){const git=spawnSync('git',['symbolic-ref','HEAD',`refs/heads/${branch}`],{cwd:fixture,encoding:'utf8'});if(git.status!==0){assert.equal(spawnSync('git',['init','--initial-branch',branch],{cwd:fixture,encoding:'utf8'}).status,0);}
+ const r=spawnSync('npm',['start'],{cwd:fixture,env:{...process.env,PORT:'3000'},encoding:'utf8'});assert.equal(r.status,1);assert.match(r.stderr,/Port 3000 is reserved/);}
+ }finally{fs.rmSync(fixture,{recursive:true,force:true});}
+});
