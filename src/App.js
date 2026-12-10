@@ -128,16 +128,7 @@ function App() {
             <Route path="/login" element={<Login comingSoon />} />
             <Route path="/admin/login" element={<Navigate to="/login" replace />} />
 
-            <Route
-              path="/partner-programmes"
-              element={
-                <ProtectedRoute>
-                  <AuthenticatedLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<PartnerProgrammeWorkspace />} />
-            </Route>
+            <Route path="/partner-programmes" element={<ProtectedRoute><PartnerProgrammeWorkspace /></ProtectedRoute>} />
 
             {/* Public article routes even in Coming Soon mode */}
             <Route path="/home-truths" element={<HomeTruths />} />
@@ -232,6 +223,7 @@ function App() {
           <Route path="/pricing" element={<PublicRoute allowAdmin><Pricing /></PublicRoute>} />
           <Route path="/home-truths" element={<HomeTruths />} />
           <Route path="/home-truths/:slug" element={<ArticleDetail />} />
+          <Route path="/partner-programmes" element={<ProtectedRoute><PartnerProgrammeWorkspace /></ProtectedRoute>} />
           <Route path="/partner/:inviteCode" element={<PartnerOnboarding />} />
           {isVisualReviewMode && <Route path="/visual-review" element={<VisualReviewHarness />} />}
           {isVisualReviewMode && <Route path="/visual-review/:role" element={<VisualReviewHarness />} />}
@@ -273,7 +265,6 @@ function App() {
             <Route path="/budget-calculator" element={<BudgetChat />} />
             <Route path="/budget/view/:id" element={<BudgetChatViewer />} />
             <Route path="/bookmarked" element={<MyBookmarks />} />
-            <Route path="/partner-programmes" element={<PartnerProgrammeWorkspace />} />
           </Route>
 
         </Routes>

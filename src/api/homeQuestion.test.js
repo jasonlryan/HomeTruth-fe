@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { resumeHomeQuestion } from './api';
-jest.mock('axios',()=>({create:jest.fn(()=>({post:jest.fn(),interceptors:{request:{use:jest.fn()}}}))}));
+jest.mock('axios',()=>({create:jest.fn(()=>({post:jest.fn(),interceptors:{request:{use:jest.fn()},response:{use:jest.fn()}}}))}));
 const client=axios.create.mock.results[0].value;
 test('home continuation preserves original stored turn and keeps external search disabled',async()=>{
  client.post.mockResolvedValue({data:{data:{reply:'Answer'}}});

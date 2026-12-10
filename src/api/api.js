@@ -1,5 +1,6 @@
 import { surveyTopic } from "../features/surveys/surveyTopic";
 import axios from "axios";
+import { clearLocalInsurerSession, routeLocalInsurerRequest } from "../utils/localInsurerSession";
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -8,20 +9,39 @@ const api = axios.create({
   withCredentials: true,
 });
 
+const requestSessions = new WeakMap();
+
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
-    if (token) {
+    if (token && !["/api/auth/login", "/api/auth/register"].includes(config.url)) {
       config.headers["Authorization"] = token;
     }
-    return config;
+    const routed = routeLocalInsurerRequest(config, token);
+    requestSessions.set(routed, token);
+    return routed;
   },
   (error) => Promise.reject(error)
+);
+
+const assertCurrentRequestSession = (config) => {
+  if (config && requestSessions.has(config) &&
+      requestSessions.get(config) !== localStorage.getItem("token")) {
+    throw new Error("Your account changed while this request was in progress. Please retry.");
+  }
+};
+api.interceptors.response.use(
+  response => { assertCurrentRequestSession(response.config); return response; },
+  error => {
+    try { assertCurrentRequestSession(error.config); } catch (changed) { return Promise.reject(changed); }
+    return Promise.reject(error);
+  },
 );
 
 // --- AUTH APIs ---
 export const loginUser = async ({ email, password }) => {
   const res = await api.post("/api/auth/login", { email, password });
+  clearLocalInsurerSession();
 
   const token = res.data?.data?.token;
   const userId = res.data?.data?.user?.id;

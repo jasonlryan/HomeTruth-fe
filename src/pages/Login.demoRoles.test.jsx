@@ -99,3 +99,27 @@ test('claim return rejects wrong local Maya identity before replacing account', 
  expect(await screen.findByRole('alert')).toHaveTextContent('identity could not be verified');
  expect(mockLogin).not.toHaveBeenCalled(); expect(mockLogout).not.toHaveBeenCalled();
 });
+
+
+test.each([
+ ['insurer-sponsor','Programme sponsor','sponsor','/partner-programmes'],
+ ['insurer-analyst','Programme analyst','analyst','/partner-programmes'],
+ ['insurer-auditor','Privacy auditor','privacy_auditor','/partner-programmes'],
+ ['insurer-homeowner','Robin · homeowner','homeowner','/partner/kan25-insurer-preview-v1'],
+])('insurer shortcut %s binds only its exact synthetic identity to the dedicated API', async (account,label,identity,destination) => {
+ process.env.REACT_APP_LOCAL_INSURER_API='true'; process.env.REACT_APP_LOCAL_INSURER_PREVIEW='true';
+ response(identity+'.insurer.demo@example.invalid');
+ mockLogin.mockImplementation((token,user)=>{localStorage.setItem('token',token);localStorage.setItem('userId',user.id);});
+ render(<Login />); fireEvent.click(screen.getByRole('button',{name:label,exact:true}));
+ await waitFor(()=>expect(mockNavigate).toHaveBeenCalledWith(destination,{replace:true}));
+ const {routeLocalInsurerRequest}=require('../utils/localInsurerSession');
+ expect(routeLocalInsurerRequest({url:'/api/partner-programmes',headers:{}},'fixture-session').url).toBe('/_local/insurer-api/api/partner-programmes');
+ expect(fetch).toHaveBeenCalledWith('/_local/'+account+'-login',expect.any(Object));
+});
+test('wrong insurer shortcut identity leaves the current account untouched', async () => {
+ process.env.REACT_APP_LOCAL_INSURER_API='true'; process.env.REACT_APP_LOCAL_INSURER_PREVIEW='true';
+ response('maya.demo@example.invalid'); render(<Login />);
+ fireEvent.click(screen.getByRole('button',{name:'Programme sponsor',exact:true}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('identity could not be verified');
+ expect(mockLogin).not.toHaveBeenCalled(); expect(mockLogout).not.toHaveBeenCalled(); expect(mockNavigate).not.toHaveBeenCalled();
+});

@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children }) {
 
   if (user) return children || <Outlet />;
 
-  const loginPath = ["/control-centre", "/handover"].includes(pathname)
+  const loginPath = ["/control-centre", "/handover", "/partner-programmes"].includes(pathname)
     ? "/login?" + new URLSearchParams({ redirect: pathname + search }).toString()
     : "/login";
   return <Navigate to={loginPath} replace />;

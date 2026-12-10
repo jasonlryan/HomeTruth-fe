@@ -1,3 +1,4 @@
+import { clearLocalInsurerSession, insurerStorageChanged } from "../utils/localInsurerSession";
 import { clearGuestConversation } from "../utils/guestConversation";
 import { clearItemDrafts } from '../features/items/itemDraft';
 import { createContext, useContext, useEffect, useState } from "react";
@@ -32,9 +33,17 @@ export function AuthProvider({ children }) {
     };
     
     loadUser();
+    // A different tab can switch between databases with overlapping user IDs.
+    // Reload the complete UI so no records from the previous account remain mounted.
+    const accountChanged = (event) => {
+      if (insurerStorageChanged(event)) window.location.reload();
+    };
+    window.addEventListener("storage", accountChanged);
+    return () => window.removeEventListener("storage", accountChanged);
   }, []);
 
   const login = (token, userData = null) => {
+    clearLocalInsurerSession();
     const previousUserId = user?.id ?? localStorage.getItem("userId");
     if (previousUserId && String(previousUserId) !== String(userData?.id)) {
       clearHomeRecordHandoff();
@@ -58,6 +67,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    clearLocalInsurerSession();
     clearHomeRecordHandoff();
     clearGuestConversation();
     clearItemDrafts();

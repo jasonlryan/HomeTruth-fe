@@ -1,11 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import PartnerEvidencePanel from "./PartnerEvidencePanel";
+import { isLocalDemoOrigin } from "../utils/localDemo";
 import {
   getPartnerEvidence,
   getPartnerEvidenceDefinitions,
   exportPartnerEvidence,
 } from "../api/api";
+jest.mock("../utils/localDemo", () => ({isLocalDemoOrigin: jest.fn(() => true)}));
 jest.mock("../api/api", () => ({
   getPartnerEvidence: jest.fn(),
   getPartnerEvidenceDefinitions: jest.fn(),
@@ -33,6 +35,7 @@ const definitions = {
 };
 beforeEach(() => {
   jest.clearAllMocks();
+  isLocalDemoOrigin.mockReturnValue(true);
   getPartnerEvidenceDefinitions.mockResolvedValue(definitions);
 });
 test("shows protected cells without turning null into zero", async () => {
@@ -141,4 +144,39 @@ test("exports freshly authorized evidence and handles export denial without keep
   expect(
     screen.queryByRole("button", { name: "Download review pack" }),
   ).not.toBeInTheDocument();
+});
+
+
+test("prints only a freshly authorised response and clears stale preview on denial", async () => {
+  getPartnerEvidence.mockResolvedValue({state: "available", month: "2026-09", partitions: [], generatedAt: "2026-10-25T00:00:00Z"});
+  exportPartnerEvidence.mockRejectedValue({response: {data: {message: "Print denied"}}});
+  render(<PartnerEvidencePanel entry={entry} />);
+  fireEvent.click(screen.getByRole("button", {name: "Load evidence"}));
+  fireEvent.click(await screen.findByRole("button", {name: "Print sponsor report"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Print denied");
+  expect(exportPartnerEvidence).toHaveBeenCalledWith(3, expect.objectContaining({month: expect.any(String)}));
+  expect(screen.queryByLabelText("Sponsor programme review")).not.toBeInTheDocument();
+  expect(screen.queryByTitle("Authorised sponsor report print document")).not.toBeInTheDocument();
+});
+
+test("uses the insurer synthetic month only on a local demo origin", async () => {
+  getPartnerEvidence.mockResolvedValue({state: "approval_required", partitions: []});
+  render(<PartnerEvidencePanel entry={{...entry, programme: {id: 3, programmeKey: "kan25-insurer-preview-v1"}}} loadOnOpen />);
+  expect(await screen.findByRole("status")).toHaveTextContent("awaits product and privacy approval");
+  expect(getPartnerEvidence).toHaveBeenCalledWith(3, {month: "2026-10"});
+});
+
+test("builds print content from the fresh export rather than the displayed snapshot", async () => {
+  const frameWindow = jest.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue({focus: jest.fn(), print: jest.fn()});
+  getPartnerEvidence.mockResolvedValue({state: "available", month: "2026-09", programme: {name: "Old preview"}, partitions: []});
+  exportPartnerEvidence.mockResolvedValue({state: "available", month: "2026-09", programme: {name: "Fresh authorized copy"}, definitions, partitions: []});
+  render(<PartnerEvidencePanel entry={entry} />);
+  fireEvent.click(screen.getByRole("button", {name: "Load evidence"}));
+  fireEvent.click(await screen.findByRole("button", {name: "Print sponsor report"}));
+  const frame = await screen.findByTitle("Authorised sponsor report print document");
+  expect(frame.getAttribute("srcdoc")).toContain("Fresh authorized copy");
+  expect(frame.getAttribute("srcdoc")).not.toContain("Old preview");
+  fireEvent.change(screen.getByLabelText("Calendar month"), {target: {value: "2026-08"}});
+  expect(screen.queryByTitle("Authorised sponsor report print document")).not.toBeInTheDocument();
+  frameWindow.mockRestore();
 });
