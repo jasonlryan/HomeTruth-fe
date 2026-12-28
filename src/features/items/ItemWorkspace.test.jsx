@@ -385,3 +385,13 @@ for (const role of ['receipt','warranty']) {
     expect(api.resolveApplianceQuestion).not.toHaveBeenCalled();
   });
 }
+
+test('a device item exposes its sourced journey through the existing private document preview', async()=>{
+ api.getHomeItem.mockResolvedValue({...item,record:{...record,name:'LeakBot demonstration',category:'device'},deviceJourney:{version:'device-journey-v1',synthetic:true,deviceLabel:'LeakBot · synthetic demonstration',status:'resolved',boundary:'No live hardware connection.',events:[{id:'install',type:'installation',occurredAt:'2026-12-15',title:'Installation recorded',summary:'Synthetic installation record.',source:{state:'available',documentId:11,label:'Saved installation source'}}]}});
+ api.getDocumentPreview.mockResolvedValue({data:{name:'Installation evidence',preview_content:'SYNTHETIC INSTALLATION SOURCE'}});
+ show('/my-home/items?home=42&item=7');
+ const sourceButton=await screen.findByRole('button',{name:'Open source for Installation recorded'});sourceButton.focus();fireEvent.click(sourceButton);
+ expect(await screen.findByText('SYNTHETIC INSTALLATION SOURCE')).toBeInTheDocument();expect(api.getDocumentPreview).toHaveBeenCalledWith(11);
+ expect(screen.getByRole('region',{name:'Document preview'})).toHaveFocus();
+ fireEvent.click(screen.getByRole('button',{name:'Close preview'}));expect(sourceButton).toHaveFocus();
+});

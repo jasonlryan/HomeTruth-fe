@@ -18,3 +18,12 @@
 .service-visits article { border-top: 1px solid #dce4e7; margin-top: 1.25rem; padding-top: 1rem; }
 .service-visits h3 { font-size: 1.05rem; line-height: 1.4; margin: 0 0 .65rem; font-weight: 650; }
 .service-visits textarea { box-sizing: border-box; width: 100%; min-height: 12rem; padding: .75rem; font: inherit; border: 1px solid #b8c4cc; border-radius: .5rem; }
+
+.device-journey-status { font-weight: 700; color: var(--color-secondary); }
+.device-journey-events { list-style: decimal; margin: 1.25rem 0; padding-left: 1.75rem; }
+.device-journey-events li { margin: 0 0 1.25rem; padding: 0 0 1.25rem .5rem; border-bottom: 1px solid var(--color-border-default); }
+.device-journey-events li:last-child { margin-bottom: 0; }
+.device-journey-events h3 { font-size: 1.1rem; line-height: 1.4; font-weight: 700; }
+.device-journey-events p { overflow-wrap: anywhere; }
+
+.item-record-preview { scroll-margin-top: 6rem; }

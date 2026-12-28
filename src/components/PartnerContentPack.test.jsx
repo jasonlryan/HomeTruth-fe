@@ -44,3 +44,8 @@ test("completed setup links to existing homeowner workspace", () => {
     "/property-profile?propertyId=42",
   );
 });
+
+test('the enabled owner entry links to equipment using the authorised linked home, without typing item IDs',()=>{
+ render(<MemoryRouter><PartnerContentPack pack={pack} propertyId={42} equipmentEnabled /></MemoryRouter>);
+ expect(screen.getByRole('link',{name:'Open your devices and equipment'})).toHaveAttribute('href','/appliances?home=42');
+});

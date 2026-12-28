@@ -32,3 +32,10 @@
   .sponsor-review .water-pilot th,
   .sponsor-review .water-pilot td { white-space: normal; overflow-wrap: anywhere; }
 }
+
+@media screen and (max-width: 640px) {
+  .sponsor-review .device-pilot table { table-layout: fixed; }
+  .sponsor-review .device-pilot th[scope="col"] { width: 50%; white-space: normal; }
+  .sponsor-review .device-pilot th,
+  .sponsor-review .device-pilot td { white-space: normal; overflow-wrap: anywhere; }
+}

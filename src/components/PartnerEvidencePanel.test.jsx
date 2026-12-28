@@ -194,3 +194,12 @@ test("defaults to the governed water campaign once and keeps other campaigns sel
  expect(await screen.findByRole('heading',{name:'Autumn campaign'})).toBeInTheDocument();
  expect(screen.getByLabelText('Campaign')).toHaveValue('');
 });
+
+test('uses governed programme month and device campaign defaults, preserving existing campaign options',async()=>{
+ const device={campaign:{id:3,name:'LeakBot operations',campaignKey:'kan60-leakbot-device-v1'},state:'available',devicePilot:{version:'device-pilot-v1',synthetic:true,state:'suppressed'}};
+ const water={campaign:{id:2,name:'Water readiness',campaignKey:'kan59-water-readiness-v1'},state:'no_data'};
+ getPartnerEvidence.mockResolvedValue({state:'available',month:'2026-11',partitions:[water,device]});
+ render(<PartnerEvidencePanel entry={{...entry,programme:{id:3,programmeKey:'kan25-insurer-preview-v1',reportingDefaults:{month:'2026-11',campaignKey:'kan60-leakbot-device-v1'}}}} loadOnOpen/>);
+ expect(await screen.findByText(/Device pilot evidence is protected/)).toBeInTheDocument();expect(getPartnerEvidence).toHaveBeenCalledWith(3,{month:'2026-11'});
+ expect(screen.getByLabelText('Campaign')).toHaveValue('3');expect(screen.getByRole('option',{name:'Water readiness'})).toBeInTheDocument();
+});
