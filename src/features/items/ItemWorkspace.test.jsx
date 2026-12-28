@@ -393,5 +393,6 @@ test('a device item exposes its sourced journey through the existing private doc
  const sourceButton=await screen.findByRole('button',{name:'Open source for Installation recorded'});sourceButton.focus();fireEvent.click(sourceButton);
  expect(await screen.findByText('SYNTHETIC INSTALLATION SOURCE')).toBeInTheDocument();expect(api.getDocumentPreview).toHaveBeenCalledWith(11);
  expect(screen.getByRole('region',{name:'Document preview'})).toHaveFocus();
+ expect(screen.getByText('Keep manuals and supporting records with this item.')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Close preview'}));expect(sourceButton).toHaveFocus();
 });

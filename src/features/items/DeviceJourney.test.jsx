@@ -75,3 +75,15 @@ test('unknown or non-synthetic payloads are not presented as a device integratio
   rerender(<DeviceJourney journey={{ ...journey, synthetic: false }} />);
   expect(container).toBeEmptyDOMElement();
 });
+
+test('an empty withheld journey cannot claim closure or retain source controls', () => {
+  const { container } = render(
+    <DeviceJourney
+      journey={{ ...journey, status: 'source_unavailable', events: [] }}
+      onOpenSource={jest.fn()}
+    />
+  );
+  expect(screen.getByText('No sourced device journey events are available.')).toBeInTheDocument();
+  expect(container).not.toHaveTextContent('Recorded journey closed');
+  expect(container.querySelector('button')).toBeNull();
+});
