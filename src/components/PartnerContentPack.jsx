@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-export default function PartnerContentPack({ pack, propertyId = null }) {
+export default function PartnerContentPack({ pack, propertyId = null, equipmentEnabled = false }) {
   if (!pack) return null;
   const sourceFor = (key) => pack.sources.find((source) => source.key === key);
   return (
@@ -67,12 +67,22 @@ export default function PartnerContentPack({ pack, propertyId = null }) {
         {pack.boundary}
       </p>
       {propertyId ? (
-        <Link
-          className="mt-4 inline-block font-bold underline"
-          to={`/property-profile?propertyId=${encodeURIComponent(propertyId)}`}
-        >
-          Open your home records and actions
-        </Link>
+        <>
+          <Link
+            className="mt-4 inline-block font-bold underline"
+            to={`/property-profile?propertyId=${encodeURIComponent(propertyId)}`}
+          >
+            Open your home records and actions
+          </Link>
+          {equipmentEnabled && (
+            <Link
+              className="mt-4 block font-bold underline"
+              to={`/appliances?home=${encodeURIComponent(propertyId)}`}
+            >
+              Open your devices and equipment
+            </Link>
+          )}
+        </>
       ) : (
         <p className="mt-4 text-sm text-[var(--color-text-muted)]">
           Complete the account, permission and home setup steps below to use

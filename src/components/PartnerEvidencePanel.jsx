@@ -3,6 +3,7 @@ import { isLocalDemoOrigin } from "../utils/localDemo";
 import HTGlyph from "./HTGlyph";
 import SponsorReviewReport, { printableSponsorReport } from "./SponsorReviewReport";
 import { isWaterPilot } from "./WaterPilotEvidence";
+import { isDevicePilot } from "./DevicePilotEvidence";
 import {
   exportPartnerEvidence,
   getPartnerEvidence,
@@ -24,10 +25,16 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
   const syntheticInsurer = isLocalDemoOrigin() && entry.programme.programmeKey === "kan25-insurer-preview-v1";
   const canView = entry.capabilities?.includes("report:view");
   const canExport = entry.capabilities?.includes("report:export");
-  const [initialMonth] = useState(() =>
-    isLocalDemoOrigin() && ["ht331-synthetic-evidence-v1", "kan25-insurer-preview-v1"].includes(entry.programme.programmeKey)
-      ? "2026-10" : lastCompleteMonth()
-  );
+  const reportingDefaults = entry.programme.reportingDefaults;
+  const [initialMonth] = useState(() => {
+    const configured = reportingDefaults?.month;
+    if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(configured || '') && configured <= lastCompleteMonth()) {
+      return configured;
+    }
+    const syntheticMonth = isLocalDemoOrigin() &&
+      ["ht331-synthetic-evidence-v1", "kan25-insurer-preview-v1"].includes(entry.programme.programmeKey);
+    return syntheticMonth ? "2026-10" : lastCompleteMonth();
+  });
   const [month, setMonth] = useState(initialMonth);
   const [campaignId, setCampaignId] = useState("");
   const [report, setReport] = useState(null);
@@ -77,12 +84,14 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
       if (request.current !== current) return;
       if (!selectedFilters.campaignId && data.partitions)
         setCampaigns(data.partitions.map((partition) => partition.campaign));
-      const water = !defaultCampaignChosen.current && syntheticInsurer && !selectedFilters.campaignId &&
-        data.partitions?.find(partition => partition.campaign?.campaignKey === "kan59-water-readiness-v1" && isWaterPilot(partition.waterPilot));
+      const supported = partition => isDevicePilot(partition.devicePilot) || isWaterPilot(partition.waterPilot);
+      const preferredKey = reportingDefaults?.campaignKey || 'kan59-water-readiness-v1';
+      const preferred = !defaultCampaignChosen.current && syntheticInsurer && !selectedFilters.campaignId &&
+        data.partitions?.find(partition => partition.campaign?.campaignKey === preferredKey && supported(partition));
       if (data.state === "available" && data.partitions?.length) defaultCampaignChosen.current = true;
-      if (water) {
-        setCampaignId(String(water.campaign.id));
-        setReport({ ...data, partitions: [water] });
+      if (preferred) {
+        setCampaignId(String(preferred.campaign.id));
+        setReport({ ...data, partitions: [preferred] });
       } else setReport(data);
     } catch (failure) {
       if (request.current === current)
@@ -93,7 +102,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
     } finally {
       if (request.current === current) setLoading(false);
     }
-  }, [entry.programme.id, syntheticInsurer]);
+  }, [entry.programme.id, syntheticInsurer, reportingDefaults?.campaignKey]);
   useEffect(() => {
     if (loadOnOpen && canView) load({ month: initialMonth });
   }, [load, loadOnOpen, canView, initialMonth]);
