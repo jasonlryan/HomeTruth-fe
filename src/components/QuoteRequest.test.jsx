@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-jest.mock('react-router-dom', () => ({ Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a> }), { virtual: true });
 import QuoteRequest from './QuoteRequest';
 import { quoteRequest } from '../api/api';
+jest.mock('react-router-dom', () => ({ Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a> }), { virtual: true });
 jest.mock('../api/api', () => ({ quoteRequest: jest.fn() }));
 const saved = { id: 1, revision: 1, status: 'draft', recipient_name: 'Alder Maintenance', recipient_email: 'contractor@example.invalid', scope: 'Inspect gutter', evidenceAvailable: true, evidence_snapshot: { pageNumber: 2, excerpt: 'Survey staining observation' }, dispatches: [] };
 function view() { return render(<QuoteRequest propertyId={1} task={{ id: 3, title: 'Inspect gutter' }} />); }
