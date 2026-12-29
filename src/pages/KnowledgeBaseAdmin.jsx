@@ -1,8 +1,9 @@
+import useDocumentLibrary from "../hooks/useDocumentLibrary";
 import IndexedRecords from "./IndexedRecords";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { uploadDocument, addKnowledgeBaseEntry, getKnowledgeBaseDocuments, getKnowledgeBaseStats, deleteKnowledgeBaseDocument, getKnowledgeBaseDocumentPreview, downloadKnowledgeBaseDocument } from "../api/api";
+import { uploadDocument, addKnowledgeBaseEntry, getKnowledgeBaseStats, deleteKnowledgeBaseDocument, getKnowledgeBaseDocumentPreview, downloadKnowledgeBaseDocument } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import jsPDF from "jspdf";
 
@@ -25,11 +26,10 @@ export default function KnowledgeBaseAdmin() {
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
   const [showDocumentLibrary, setShowDocumentLibrary] = useState(false);
-  const [documents, setDocuments] = useState([]);
-  const [documentsLoading, setDocumentsLoading] = useState(false);
-  const [documentsError, setDocumentsError] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const {
+    documents, documentsLoading, documentsError, currentPage, totalPages, total,
+    submittedSearch, search, setCurrentPage, refresh,
+  } = useDocumentLibrary(showDocumentLibrary);
   const [showStats, setShowStats] = useState(false);
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -37,9 +37,6 @@ export default function KnowledgeBaseAdmin() {
   const [deletingDocId, setDeletingDocId] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [docToDelete, setDocToDelete] = useState(null);
-  const [allDocuments, setAllDocuments] = useState([]); // Store all documents for searching
-  const [filteredDocuments, setFilteredDocuments] = useState([]); // Filtered search results
-  const [isSearching, setIsSearching] = useState(false);
   const fileInputRef = useRef(null);
 
   // Helper function to extract clear error messages from API errors
@@ -218,59 +215,10 @@ export default function KnowledgeBaseAdmin() {
     "process"
   ];
 
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) {
-      // If search is empty, show all documents
-      setFilteredDocuments([]);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-    
-    // If document library is not open, open it to show results
-    if (!showDocumentLibrary) {
-      setShowDocumentLibrary(true);
-      setShowAddForm(false);
-      setShowStats(false);
-    }
-    
-    // If documents aren't loaded yet, fetch them first
-    if (documents.length === 0 && allDocuments.length === 0) {
-      await fetchDocuments(1, 10);
-    }
-    
-    // Search through all documents
-    const documentsToSearch = allDocuments.length > 0 ? allDocuments : documents;
-    
-    const query = searchQuery.toLowerCase().trim();
-    const filtered = documentsToSearch.filter((doc) => {
-      // Search in title
-      const titleMatch = doc.title ? String(doc.title).toLowerCase().includes(query) : false;
-      
-      // Search in document ID (convert to string first in case it's a number)
-      const docIdMatch = 
-        (doc.document_id ? String(doc.document_id).toLowerCase().includes(query) : false) ||
-        (doc.document_hash ? String(doc.document_hash).toLowerCase().includes(query) : false) ||
-        (doc.id ? String(doc.id).toLowerCase().includes(query) : false);
-      
-      // Search in tags
-      const tagsMatch = doc.tags?.some(tag => 
-        tag && String(tag).toLowerCase().includes(query)
-      ) || false;
-      
-      // Search in category
-      const categoryMatch = doc.category ? String(doc.category).toLowerCase().includes(query) : false;
-      
-      // Search in source
-      const sourceMatch = 
-        (doc.source ? String(doc.source).toLowerCase().includes(query) : false) ||
-        (doc.source_url ? String(doc.source_url).toLowerCase().includes(query) : false);
-      
-      return titleMatch || docIdMatch || tagsMatch || categoryMatch || sourceMatch;
-    });
-    
-    setFilteredDocuments(filtered);
+  const handleSearch = () => search(searchQuery);
+  const clearSearch = () => {
+    setSearchQuery("");
+    search("");
   };
 
   const handleAddKnowledge = () => {
@@ -447,10 +395,7 @@ export default function KnowledgeBaseAdmin() {
           return;
         }
 
-        // Refresh documents if library is open
-        if (showDocumentLibrary) {
-          fetchDocuments(currentPage, 10);
-        }
+        refresh();
 
         setTimeout(() => {
           setShowAddForm(false);
@@ -503,10 +448,7 @@ export default function KnowledgeBaseAdmin() {
 
       setSubmitSuccess("Knowledge entry added successfully!");
       
-      // Refresh documents if library is open
-      if (showDocumentLibrary) {
-        fetchDocuments(currentPage, 10);
-      }
+      refresh();
       
       setTimeout(() => {
         setShowAddForm(false);
@@ -546,83 +488,10 @@ export default function KnowledgeBaseAdmin() {
     setSubmitSuccess("");
   };
 
-  const fetchDocuments = async (page = 1, limit = 10) => {
-    setDocumentsLoading(true);
-    setDocumentsError("");
-    try {
-      const response = await getKnowledgeBaseDocuments({ page, limit });
-      
-      // Handle different possible response structures
-      let documentsData = [];
-      if (response?.data?.documents) {
-        documentsData = Array.isArray(response.data.documents) ? response.data.documents : [];
-      } else if (response?.documents) {
-        documentsData = Array.isArray(response.documents) ? response.documents : [];
-      } else if (Array.isArray(response?.data)) {
-        documentsData = response.data;
-      } else if (Array.isArray(response)) {
-        documentsData = response;
-      }
-      
-      setDocuments(documentsData);
-      setAllDocuments(documentsData); // Store all documents for searching
-      
-      // If searching, apply search filter
-      if (isSearching && searchQuery.trim()) {
-        const query = searchQuery.toLowerCase().trim();
-        const filtered = documentsData.filter((doc) => {
-          // Search in title
-          const titleMatch = doc.title ? String(doc.title).toLowerCase().includes(query) : false;
-          
-          // Search in document ID (convert to string first in case it's a number)
-          const docIdMatch = 
-            (doc.document_id ? String(doc.document_id).toLowerCase().includes(query) : false) ||
-            (doc.document_hash ? String(doc.document_hash).toLowerCase().includes(query) : false) ||
-            (doc.id ? String(doc.id).toLowerCase().includes(query) : false);
-          
-          // Search in tags
-          const tagsMatch = doc.tags?.some(tag => 
-            tag && String(tag).toLowerCase().includes(query)
-          ) || false;
-          
-          // Search in category
-          const categoryMatch = doc.category ? String(doc.category).toLowerCase().includes(query) : false;
-          
-          // Search in source
-          const sourceMatch = 
-            (doc.source ? String(doc.source).toLowerCase().includes(query) : false) ||
-            (doc.source_url ? String(doc.source_url).toLowerCase().includes(query) : false);
-          
-          return titleMatch || docIdMatch || tagsMatch || categoryMatch || sourceMatch;
-        });
-        setFilteredDocuments(filtered);
-      } else {
-        setFilteredDocuments([]);
-      }
-      
-      // Calculate total pages if total count is provided
-      const total = response?.data?.total_count ?? response?.data?.total ?? response?.total ?? response?.count ?? documentsData.length;
-      setTotalPages(Math.ceil(total / limit));
-    } catch (error) {
-      console.error("Error fetching documents:", error);
-      setDocumentsError(getErrorMessage(error, "Failed to load documents."));
-      setDocuments([]);
-    } finally {
-      setDocumentsLoading(false);
-    }
-  };
-
   const handleDocumentLibraryClick = () => {
     setShowDocumentLibrary(true);
     setShowAddForm(false);
     setShowStats(false);
-    if (documents.length === 0) {
-      fetchDocuments(currentPage, 10);
-    }
-    // If there's a search query, apply it
-    if (searchQuery.trim()) {
-      handleSearch();
-    }
   };
 
   const handleDownloadDocument = async (doc) => {
@@ -858,17 +727,8 @@ export default function KnowledgeBaseAdmin() {
     try {
       await deleteKnowledgeBaseDocument(docId);
       
-      // Remove from local state - handle different ID fields
-      setDocuments((prev) => prev.filter((doc) => 
-        doc.id !== docId && doc.document_id !== docId && doc.document_hash !== docId
-      ));
-      setAllDocuments((prev) => prev.filter((doc) => 
-        doc.id !== docId && doc.document_id !== docId && doc.document_hash !== docId
-      ));
-      setFilteredDocuments((prev) => prev.filter((doc) => 
-        doc.id !== docId && doc.document_id !== docId && doc.document_hash !== docId
-      ));
-      
+      refresh();
+
       // Show success message
       setSubmitSuccess("Document deleted successfully!");
       setTimeout(() => setSubmitSuccess(""), 3000);
@@ -1327,7 +1187,7 @@ export default function KnowledgeBaseAdmin() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => fetchDocuments(currentPage, 10)}
+                    onClick={refresh}
                     disabled={documentsLoading}
                     className="text-gray-500 hover:text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition-colors flex items-center gap-2 disabled:opacity-50"
                   >
@@ -1361,6 +1221,7 @@ export default function KnowledgeBaseAdmin() {
                         handleSearch();
                       }
                     }}
+                    aria-label="Search documents"
                     placeholder="Search by title, tags, document ID, category, or source..."
                     className="flex-1 text-sm bg-white h-10 pl-4 pr-4 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent"
                   />
@@ -1370,13 +1231,9 @@ export default function KnowledgeBaseAdmin() {
                   >
                     Search
                   </button>
-                  {searchQuery && (
+                  {(searchQuery || submittedSearch) && (
                     <button
-                      onClick={() => {
-                        setSearchQuery("");
-                        setIsSearching(false);
-                        setFilteredDocuments([]);
-                      }}
+                      onClick={clearSearch}
                       className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
                     >
                       <HTGlyph name="close" size={16} />
@@ -1409,23 +1266,19 @@ export default function KnowledgeBaseAdmin() {
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
                   <p className="text-red-600">{documentsError}</p>
                   <button
-                    onClick={() => fetchDocuments(currentPage, 10)}
+                    onClick={refresh}
                     className="mt-2 text-sm text-red-700 hover:text-red-900 underline"
                   >
                     Try again
                   </button>
                 </div>
-              ) : (isSearching && filteredDocuments.length === 0) ? (
+              ) : (submittedSearch && documents.length === 0) ? (
                 <div className="text-center py-12">
                   <HTGlyph name="search-empty" size={48} className="text-gray-300 mb-4 block" />
                   <p className="text-gray-500 text-lg mb-2">No documents found</p>
-                  <p className="text-gray-400 text-sm">No documents match your search query "{searchQuery}".</p>
+                  <p className="text-gray-400 text-sm">No documents match your search query "{submittedSearch}".</p>
                   <button
-                    onClick={() => {
-                      setSearchQuery("");
-                      setIsSearching(false);
-                      setFilteredDocuments([]);
-                    }}
+                    onClick={clearSearch}
                     className="mt-4 text-sm text-ht-cyan hover:text-ht-cyan-light underline"
                   >
                     Clear search
@@ -1440,17 +1293,13 @@ export default function KnowledgeBaseAdmin() {
               ) : (
                 <>
                   {/* Search Results Indicator */}
-                  {isSearching && filteredDocuments.length > 0 && (
+                  {submittedSearch && (
                     <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between">
                       <p className="text-sm text-ht-cyan">
-                        Found {filteredDocuments.length} document{filteredDocuments.length !== 1 ? 's' : ''} matching "{searchQuery}"
+                        Found {total} document{total !== 1 ? 's' : ''} matching "{submittedSearch}"
                       </p>
                       <button
-                        onClick={() => {
-                          setSearchQuery("");
-                          setIsSearching(false);
-                          setFilteredDocuments([]);
-                        }}
+                        onClick={clearSearch}
                         className="text-sm text-ht-cyan hover:text-ht-cyan-light underline"
                       >
                         Clear search
@@ -1459,7 +1308,7 @@ export default function KnowledgeBaseAdmin() {
                   )}
                   {/* Documents List */}
                   <div className="space-y-3">
-                    {(isSearching && filteredDocuments.length > 0 ? filteredDocuments : documents).map((doc, index) => (
+                    {documents.map((doc, index) => (
                       <div
                         key={doc.id || doc.document_id || doc.document_hash || `doc-${index}`}
                         className="bg-gray-50 border border-gray-200 rounded-lg p-4 hover:bg-gray-100 transition-colors"
@@ -1584,13 +1433,7 @@ export default function KnowledgeBaseAdmin() {
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-200">
                       <button
-                        onClick={() => {
-                          const newPage = currentPage - 1;
-                          if (newPage >= 1) {
-                            setCurrentPage(newPage);
-                            fetchDocuments(newPage, 10);
-                          }
-                        }}
+                        onClick={() => setCurrentPage(currentPage - 1)}
                         disabled={currentPage === 1}
                         className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
@@ -1600,13 +1443,7 @@ export default function KnowledgeBaseAdmin() {
                         Page {currentPage} of {totalPages}
                       </span>
                       <button
-                        onClick={() => {
-                          const newPage = currentPage + 1;
-                          if (newPage <= totalPages) {
-                            setCurrentPage(newPage);
-                            fetchDocuments(newPage, 10);
-                          }
-                        }}
+                        onClick={() => setCurrentPage(currentPage + 1)}
                         disabled={currentPage >= totalPages}
                         className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                       >

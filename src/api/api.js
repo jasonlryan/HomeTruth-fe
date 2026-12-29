@@ -661,7 +661,8 @@ export const getKnowledgeBaseDocuments = async (params = {}) => {
   
   if (params.page) queryParams.append('page', params.page);
   if (params.limit) queryParams.append('limit', params.limit);
-  
+  if (params.search) queryParams.append('search', params.search);
+
   const queryString = queryParams.toString();
   const url = `/api/documents/documents${queryString ? `?${queryString}` : ''}`;
   
