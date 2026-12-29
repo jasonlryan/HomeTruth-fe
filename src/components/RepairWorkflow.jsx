@@ -352,6 +352,14 @@ function Quotes({ s, save }) {
             <p>VAT · {x.vat_statement || "Unknown"}</p>
             <p>
               Issued {date(x.issued_on)} · Valid until {date(x.valid_until)}{" "}
+              {x.valid_until &&
+                x.issued_on &&
+                " · " +
+                  Math.round(
+                    (Date.parse(x.valid_until) - Date.parse(x.issued_on)) /
+                      86400000,
+                  ) +
+                  " days"}
               {x.valid_until && x.valid_until < s.today && "· Expired"}
             </p>
             {decision ? (
@@ -458,7 +466,9 @@ function Work({ o, s, save }) {
           onSave={(d) =>
             save("visit", {
               ...d,
-              ...s.itemVisits.find((v) => v.itemVisitId === d.itemVisit),
+              ...s.itemVisits
+                .filter((v) => v.itemVisitId === d.itemVisit)
+                .map(({ itemId, itemVisitId }) => ({ itemId, itemVisitId }))[0],
             })
           }
         >
@@ -707,7 +717,15 @@ export default function RepairWorkflow({ propertyId, taskId, home }) {
       .then((data) => {
         if (active) {
           set(data);
-          open(data.orders?.length ? 2 : data.quotes?.length ? 1 : 0);
+          open(
+            data.status === "ambiguous"
+              ? 0
+              : data.orders?.length
+                ? 2
+                : data.quotes?.length
+                  ? 1
+                  : 0,
+          );
         }
       })
       .catch(() => {
@@ -767,6 +785,11 @@ export default function RepairWorkflow({ propertyId, taskId, home }) {
       <header>
         <p>Private home record</p>
         <h1>Repair record</h1>
+        {s?.status === "sent" && tab === 0 && (
+          <Button variant="secondary" onClick={() => open(1)}>
+            Review quotation
+          </Button>
+        )}
         <p>
           Owner recorded · Simulations never contact a provider, book work or
           move money.
@@ -785,6 +808,23 @@ export default function RepairWorkflow({ propertyId, taskId, home }) {
               Open survey passage
             </Link>
           </aside>
+          {s.legacy?.map((q) => (
+            <details key={q.requestId}>
+              <summary>
+                Earlier simulation · request {q.requestId} · {q.status}
+              </summary>
+              {q.proposal && (
+                <p>
+                  {q.proposal.scope} ·{" "}
+                  {money(q.proposal.amount, q.proposal.currency)}
+                </p>
+              )}
+              <p>
+                This earlier simulation is separate from the current quotation
+                and authorisation.
+              </p>
+            </details>
+          ))}
           <nav aria-label="Repair stages">
             {tabs.map((t, i) => (
               <button
@@ -848,13 +888,22 @@ export default function RepairWorkflow({ propertyId, taskId, home }) {
                   </h2>
                   <p>{o.agreed_terms.scope}</p>
                   <p>Excluded · {o.agreed_terms.exclusions || "Unknown"}</p>
+                  <p>
+                    {label(o.agreed_terms.origin)} · Order {o.id}
+                  </p>
                   {o !== order && <strong>Superseded order</strong>}
                   {tab === 2 ? (
-                    <Work
-                      o={o}
-                      s={s}
-                      save={(a, d) => save(a, { ...d, orderId: o.id })}
-                    />
+                    <fieldset
+                      disabled={
+                        o !== order || last(o.events)?.state === "cancelled"
+                      }
+                    >
+                      <Work
+                        o={o}
+                        s={s}
+                        save={(a, d) => save(a, { ...d, orderId: o.id })}
+                      />
+                    </fieldset>
                   ) : (
                     <Costs
                       o={o}
