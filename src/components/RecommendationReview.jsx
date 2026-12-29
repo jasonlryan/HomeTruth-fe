@@ -3,7 +3,7 @@ import { listRecommendations, reviewRecommendation } from "../api/api";
 import { Button, Panel } from "./homepage/HomeTruth";
 import "./recommendations.css";
 
-function Proposal({ row, submit, busy }) {
+function Proposal({ earlier, row, submit, busy }) {
   const [mode, setMode] = useState("");
   if (row.status === "blocked") return <p role="status">{row.title}</p>;
   const open = row.status === "pending";
@@ -11,6 +11,7 @@ function Proposal({ row, submit, busy }) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
     if (values.dueDate === "") values.dueDate = null;
+    if ("after" in values) values.after = Number(values.after) || null;
     submit(row, mode, values);
   };
   return (
@@ -32,6 +33,8 @@ function Proposal({ row, submit, busy }) {
           <blockquote>{row.excerpt}</blockquote>
         </details>
       )}
+      {row.clarification && <p role="status">{row.clarification}</p>}
+      {row.waiting && <p role="status">{row.waiting}</p>}
       {row.reviewOn && <p>Review on {row.reviewOn}</p>}
       {open && (
         <p>
@@ -51,6 +54,24 @@ function Proposal({ row, submit, busy }) {
                   defaultValue={row.title}
                 />
               </label>
+              {(earlier.length > 0 || row.after) && (
+                <label>
+                  Wait for an earlier action
+                  <select name="after" defaultValue={row.after || ""}>
+                    <option value="">No prerequisite</option>
+                    {row.after && !earlier.some((r) => r.id === row.after) && (
+                      <option value={row.after}>
+                        Keep existing prerequisite
+                      </option>
+                    )}
+                    {earlier.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 Due date (optional)
                 <input
@@ -95,7 +116,10 @@ function Proposal({ row, submit, busy }) {
         </form>
       ) : open ? (
         <div>
-          <Button disabled={busy} onClick={() => submit(row, "approve")}>
+          <Button
+            disabled={busy || !!row.clarification || !!row.waiting}
+            onClick={() => submit(row, "approve")}
+          >
             Approve follow-up
           </Button>
           {["Edit", "Defer", "Dismiss", "Dispute"].map((t) => (
@@ -196,6 +220,7 @@ export default function RecommendationReview({ home, onApproved }) {
   const card = (row) => (
     <Proposal
       key={row.id + "-" + row.revision}
+      earlier={rows.filter((r) => r.id < row.id && r.status === "pending")}
       row={row}
       submit={submit}
       busy={busy}
