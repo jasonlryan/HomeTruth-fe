@@ -250,7 +250,7 @@ export default function PartnerEvidencePanel({ entry, loadOnOpen = false }) {
       {canView && report?.state === "available" && (
         <SponsorReviewReport report={report} definitions={report.definitions || definitions} syntheticInsurer={syntheticInsurer} />
       )}
-      {entry.role==="programme_manager" && canView && report?.state==="available" && report.partitions?.map(p=><SourceReview key={p.campaign.id+":"+report.month} context={{area:"programme",programme:entry.programme.id,month:report.month,campaign:p.campaign.id}}/>)}
+      {entry.role==="programme_manager" && canView && report?.state==="available" && report.partitions?.filter(p=>p.state==="available" && p.metrics?.some(m=>m.state==="measured" && m.count>0)).map(p=><SourceReview campaignName={p.campaign.name} key={p.campaign.id+":"+report.month} context={{area:"programme",programme:entry.programme.id,month:report.month,campaign:p.campaign.id}}/>)}
       {canExport && printDocument && (
         <iframe
           title="Authorised sponsor report print document"

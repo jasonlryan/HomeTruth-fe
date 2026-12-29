@@ -284,7 +284,7 @@ function Card({ c, save, busy }) {
     </article>
   );
 }
-export default function SourceReview({ context, onChange }) {
+export default function SourceReview({ context, onChange, campaignName }) {
   const [data, set] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -322,7 +322,9 @@ export default function SourceReview({ context, onChange }) {
     set(null);
     show(false);
     setError("");
-    const invalidate = () => {seq.current++;};
+    const invalidate = () => {
+      seq.current++;
+    };
     const refresh = () => load();
     if (context.area === "home" || context.area === "exchange") refresh();
     window.addEventListener("focus", refresh);
@@ -355,11 +357,18 @@ export default function SourceReview({ context, onChange }) {
       <Button
         disabled={busy}
         onClick={() => {
-          if (!open) {set(null);load();}
+          if (!open) {
+            set(null);
+            load();
+          }
           show(!open);
         }}
       >
-        {open ? "Hide suggestions" : labels[context.area]}
+        {open
+          ? "Hide suggestions"
+          : campaignName
+            ? "Review campaign metrics · " + campaignName
+            : labels[context.area]}
       </Button>
       {open && data && (
         <>

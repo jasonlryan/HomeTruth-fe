@@ -566,9 +566,10 @@ function AskConversation() {
   const GUEST_CHAT_MESSAGES_TO_RESTORE = "guest_chat_messages_to_restore";
 
   useEffect(() => {
+    const restored = new URLSearchParams(location.search).get("conversation");
     const id =
       location.state?.conversationId ||
-      (localManualAskEnabled ? new URLSearchParams(location.search).get("conversation") : null) ||
+      (localManualAskEnabled || /^guest_[0-9a-f-]{36}$/i.test(restored || "") ? restored : null) ||
       null;
     const claimId = id && String(id).trim() !== "" ? id : null;
 
