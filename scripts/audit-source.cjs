@@ -10,12 +10,21 @@ function audit(files) {
   const candidates = [];
   const duplicates = [];
   for (const [file, source] of files) {
-    for (const name of new Set(source.match(/[A-Za-z_$][\w$]*/g))) {
+    // A compatibility barrel only forwards names. It is not evidence of a caller.
+    const consumers = source.replace(/export\s*\{[^}]*\}\s*from\s*["'][^"']+["']/g, "");
+    for (const name of new Set(consumers.match(/[A-Za-z_$][\w$]*/g))) {
       mentions.set(name, (mentions.get(name) || 0) + 1);
     }
     if (/(^|\/)(__tests__|tests|scripts|migrations)\/|\.(test|spec)\./.test(file)) continue;
     const declarations = /^(?:export (?:async )?(?:function|class|const|let|var) |(?:module\.)?exports\.)([\w$]+)/gm;
     for (const match of source.matchAll(declarations)) candidates.push({ file, name: match[1] });
+    // Limit object exports to simple shorthand lists. Nested values need a parser.
+    const shorthand = /^module\.exports\s*=\s*\{([\w$,\s]+)\}/gm;
+    for (const match of source.matchAll(shorthand)) {
+      for (const name of match[1].split(",").map(key => key.trim()).filter(Boolean)) {
+        candidates.push({ file, name });
+      }
+    }
     const lines = source.split("\n").map((text, i) => ({ text: text.trim(), line: i + 1 }))
       .filter(row => row.text && !row.text.startsWith("//"));
     for (let i = 0; i + 9 <= lines.length; i++) {

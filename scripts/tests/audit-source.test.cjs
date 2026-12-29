@@ -12,3 +12,16 @@ test("a copied block and a new export with no other reference are reported", () 
   files.push(["tests/c.test.js", "import { orphan } from '../b';"]);
   assert.deepEqual(audit(files).orphanCandidates, []);
 });
+
+test("a forwarding module does not hide unused names and CommonJS shorthand is covered", () => {
+  const files = [
+    ["api.js", 'export { stale } from "./domain";'],
+    ["domain.js", "export const stale = 1;"],
+    ["helpers.js", "module.exports = { helper, used };"],
+    ["caller.js", "used();"],
+  ];
+  assert.deepEqual(audit(files).orphanCandidates, [
+    { file: "domain.js", name: "stale" },
+    { file: "helpers.js", name: "helper" },
+  ]);
+});

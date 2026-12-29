@@ -7,7 +7,6 @@ import {
   exportAdminUsers,
 } from "../api/api";
 
-
 function PlanBadge({ type }) {
   if (type === "pro") {
     return (
@@ -22,7 +21,6 @@ function PlanBadge({ type }) {
     </span>
   );
 }
-
 
 // ─── User Detail Drawer ────────────────────────────
 

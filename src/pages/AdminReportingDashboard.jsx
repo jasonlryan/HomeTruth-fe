@@ -39,7 +39,6 @@ const CHART_COLORS = [
   "var(--ht-purple-light)",
 ];
 
-
 function formatNumber(num) {
   if (num === null || num === undefined) return "—";
   return num.toLocaleString();
@@ -89,7 +88,6 @@ function KPICard({ icon, label, value, subtitle, trend, color = "purple" }) {
     </div>
   );
 }
-
 
 function ChartCard({ title, children, loading }) {
   return (
