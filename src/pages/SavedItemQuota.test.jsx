@@ -76,8 +76,14 @@ test("viewer renders and resubmits zero", async () => {
   render(<BudgetChatViewer />);
   fireEvent.click(await screen.findByText("Edit My Answers"));
   expect(screen.getByText("0")).toBeVisible();
+  fireEvent.click(screen.getByText(/Edit ✎/));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "12" } });
+  fireEvent.click(screen.getByText("Close"));
+  fireEvent.click(screen.getByText("Edit My Answers"));
+  expect(screen.getByText("0")).toBeVisible();
   fireEvent.click(screen.getByText("Update Estimate"));
   await waitFor(() => expect(screen.queryByText("Update Estimate")).toBeNull());
+  expect(screen.getByText("8% complete")).toBeVisible();
   expect(api.updateBudgetCalculationAll).toHaveBeenCalledWith("8", { hoa_fees: 0 });
 });
 

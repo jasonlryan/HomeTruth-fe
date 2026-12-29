@@ -391,10 +391,6 @@ function AskConversation() {
       setSaveSuccess("Note saved successfully!");
       setTimeout(() => setSaveSuccess(null), 2000);
     } catch (err) {
-      console.error("❌ Error saving note:", err);
-      console.error("❌ Error response:", err?.response?.data);
-      console.error("❌ Error message:", err?.response?.data?.message);
-
       // Revert optimistic update on error
       setSavedNoteResponseKeys((prev) => {
         const next = new Set(prev);
