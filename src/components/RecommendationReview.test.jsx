@@ -52,3 +52,33 @@ test("a blocked action cannot be approved or reconsidered", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent(row.title);
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+test("unclear or dependent work requires a new review and cannot be approved", async () => {
+  listRecommendations.mockResolvedValue([
+    { ...row, id: 9, title: "Inspect the wall" },
+    {
+      ...row,
+      clarification: "Which wall?",
+      waiting: "Finish the inspection first",
+    },
+  ]);
+  render(<RecommendationReview home={42} />);
+  expect(await screen.findByText("Which wall?")).toBeVisible();
+  expect(screen.getByText("Finish the inspection first")).toBeVisible();
+  expect(screen.getAllByText("Approve follow-up")[1]).toBeDisabled();
+  fireEvent.click(screen.getAllByText("Edit")[1]);
+  fireEvent.change(screen.getByLabelText("Action title"), {
+    target: { value: "Check east wall" },
+  });
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "9" } });
+  fireEvent.submit(screen.getByRole("combobox").closest("form"));
+  await waitFor(() =>
+    expect(reviewRecommendation).toHaveBeenCalledWith(42, 11, {
+      decision: "edit",
+      revision: 2,
+      title: "Check east wall",
+      dueDate: null,
+      after: 9,
+    }),
+  );
+});
