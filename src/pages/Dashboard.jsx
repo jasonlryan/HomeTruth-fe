@@ -1,8 +1,7 @@
 import HTGlyph from "../components/HTGlyph";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import AnswerMarkdown from "../components/AnswerMarkdown";
 import PropertyCard from "../components/PropertyCard";
 import PropertyDetailModal from "../components/PropertyDetailModal";
 import PageTitle from "../components/PageTitle";
@@ -216,48 +215,7 @@ export default function Dashboard() {
 
                 <h3 className="text-md font-semibold mb-2">{item.title || item.name || "Saved Item"}</h3>
                 <div className="text-sm text-gray-700 line-clamp-3">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      a: ({ node, ...props }) => (
-                        <a
-                          {...props}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-ht-cyan underline break-words"
-                        >
-                          {props.children || props.href}
-                        </a>
-                      ),
-                      h1: ({ node, ...props }) => (
-                        <p className="inline text-xl font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                          {props.children}
-                        </p>
-                      ),
-                      h2: ({ node, ...props }) => (
-                        <p className="inline text-lg font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                          {props.children}
-                        </p>
-                      ),
-                      h3: ({ node, ...props }) => (
-                        <h3 className="inline text-base font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                          {props.children}
-                        </h3>
-                      ),
-                      p: ({ node, ...props }) => (
-                        <p className="mb-2 last:mb-0 text-left break-words" {...props} />
-                      ),
-                      li: ({ node, ...props }) => <li className="mb-1 text-left break-words" {...props} />,
-                      code: ({ inline, className, children, ...props }) => (
-                        <code
-                          className={`${inline ? "px-1 py-0.5 rounded bg-gray-200" : ""} break-words`}
-                          {...props}
-                        >
-                          {children}
-                        </code>
-                      ),
-                    }}
-                  >
+                  <AnswerMarkdown>
                     {(() => {
                       // Handle different content types
                       if (typeof item.content?.assistant_reply === 'string') {
@@ -277,7 +235,7 @@ export default function Dashboard() {
                       }
                       return "No description available";
                     })()}
-                  </ReactMarkdown>
+                  </AnswerMarkdown>
                 </div>
 
                 <div className="flex justify-between items-center mt-auto">
@@ -487,191 +445,27 @@ export default function Dashboard() {
                 // Handle different content types in modal
                 if (typeof selectedNote.content?.assistant_reply === 'string') {
                   return (
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        a: ({ node, ...props }) => (
-                          <a
-                            {...props}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-ht-cyan underline break-words"
-                          >
-                            {props.children || props.href}
-                          </a>
-                        ),
-                        h1: ({ node, ...props }) => (
-                          <p className="inline text-xl font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h2: ({ node, ...props }) => (
-                          <p className="inline text-lg font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h3: ({ node, ...props }) => (
-                          <h3 className="inline text-base font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </h3>
-                        ),
-                        p: ({ node, ...props }) => (
-                          <p className="mb-2 last:mb-0 text-left break-words" {...props} />
-                        ),
-                        li: ({ node, ...props }) => <li className="mb-1 text-left break-words" {...props} />,
-                        code: ({ inline, className, children, ...props }) => (
-                          <code
-                            className={`${inline ? "px-1 py-0.5 rounded bg-gray-200" : ""} break-words`}
-                            {...props}
-                          >
-                            {children}
-                          </code>
-                        ),
-                      }}
-                    >
+                    <AnswerMarkdown>
                       {selectedNote.content.assistant_reply}
-                    </ReactMarkdown>
+                    </AnswerMarkdown>
                   );
                 } else if (typeof selectedNote.assistant_reply === 'string') {
                   return (
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        a: ({ node, ...props }) => (
-                          <a
-                            {...props}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-ht-cyan underline break-words"
-                          >
-                            {props.children || props.href}
-                          </a>
-                        ),
-                        h1: ({ node, ...props }) => (
-                          <p className="inline text-xl font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h2: ({ node, ...props }) => (
-                          <p className="inline text-lg font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h3: ({ node, ...props }) => (
-                          <h3 className="inline text-base font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </h3>
-                        ),
-                        p: ({ node, ...props }) => (
-                          <p className="mb-2 last:mb-0 text-left break-words" {...props} />
-                        ),
-                        li: ({ node, ...props }) => <li className="mb-1 text-left break-words" {...props} />,
-                        code: ({ inline, className, children, ...props }) => (
-                          <code
-                            className={`${inline ? "px-1 py-0.5 rounded bg-gray-200" : ""} break-words`}
-                            {...props}
-                          >
-                            {children}
-                          </code>
-                        ),
-                      }}
-                    >
+                    <AnswerMarkdown>
                       {selectedNote.assistant_reply}
-                    </ReactMarkdown>
+                    </AnswerMarkdown>
                   );
                 } else if (typeof selectedNote.content === 'string') {
                   return (
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        a: ({ node, ...props }) => (
-                          <a
-                            {...props}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-ht-cyan underline break-words"
-                          >
-                            {props.children || props.href}
-                          </a>
-                        ),
-                        h1: ({ node, ...props }) => (
-                          <p className="inline text-xl font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h2: ({ node, ...props }) => (
-                          <p className="inline text-lg font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h3: ({ node, ...props }) => (
-                          <h3 className="inline text-base font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </h3>
-                        ),
-                        p: ({ node, ...props }) => (
-                          <p className="mb-2 last:mb-0 text-left break-words" {...props} />
-                        ),
-                        li: ({ node, ...props }) => <li className="mb-1 text-left break-words" {...props} />,
-                        code: ({ inline, className, children, ...props }) => (
-                          <code
-                            className={`${inline ? "px-1 py-0.5 rounded bg-gray-200" : ""} break-words`}
-                            {...props}
-                          >
-                            {children}
-                          </code>
-                        ),
-                      }}
-                    >
+                    <AnswerMarkdown>
                       {selectedNote.content}
-                    </ReactMarkdown>
+                    </AnswerMarkdown>
                   );
                 } else if (typeof selectedNote.description === 'string') {
                   return (
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        a: ({ node, ...props }) => (
-                          <a
-                            {...props}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-ht-cyan underline break-words"
-                          >
-                            {props.children || props.href}
-                          </a>
-                        ),
-                        h1: ({ node, ...props }) => (
-                          <p className="inline text-xl font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h2: ({ node, ...props }) => (
-                          <p className="inline text-lg font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </p>
-                        ),
-                        h3: ({ node, ...props }) => (
-                          <h3 className="inline text-base font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-                            {props.children}
-                          </h3>
-                        ),
-                        p: ({ node, ...props }) => (
-                          <p className="mb-2 last:mb-0 text-left break-words" {...props} />
-                        ),
-                        li: ({ node, ...props }) => <li className="mb-1 text-left break-words" {...props} />,
-                        code: ({ inline, className, children, ...props }) => (
-                          <code
-                            className={`${inline ? "px-1 py-0.5 rounded bg-gray-200" : ""} break-words`}
-                            {...props}
-                          >
-                            {children}
-                          </code>
-                        ),
-                      }}
-                    >
+                    <AnswerMarkdown>
                       {selectedNote.description}
-                    </ReactMarkdown>
+                    </AnswerMarkdown>
                   );
                 } else if (selectedNote.content && typeof selectedNote.content === 'object') {
                   // Handle budget calculation data

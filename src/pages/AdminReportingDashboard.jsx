@@ -1,3 +1,4 @@
+import { formatDate, LoadingSkeleton } from "../components/AdminDisplay";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -38,14 +39,6 @@ const CHART_COLORS = [
   "var(--ht-purple-light)",
 ];
 
-function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function formatNumber(num) {
   if (num === null || num === undefined) return "—";
@@ -97,9 +90,6 @@ function KPICard({ icon, label, value, subtitle, trend, color = "purple" }) {
   );
 }
 
-function LoadingSkeleton({ className = "" }) {
-  return <div className={`animate-pulse bg-gray-100 rounded-lg ${className}`} />;
-}
 
 function ChartCard({ title, children, loading }) {
   return (

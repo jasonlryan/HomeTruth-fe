@@ -13,8 +13,7 @@ import { isManualAction, manualScopeFor, manualScopeForRequest, localManualAskEn
 import HTGlyph from "../components/HTGlyph";
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import AnswerMarkdown from "../components/AnswerMarkdown";
 import PageTitle from "../components/PageTitle";
 import { HTIcon } from "../components/homepage/HomeTruth";
 import {
@@ -99,51 +98,9 @@ function AssistantBubble({ text, messageId, onSave, isSaved, isStreaming = false
 
   return (
     <div className="chat-system-font bg-gray-100 p-3 rounded-xl max-w-[70%] text-start whitespace-pre-wrap relative">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: ({ node, ...props }) => (
-            <a
-              {...props}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-ht-cyan underline break-words"
-            >
-              {props.children || props.href}
-            </a>
-          ),
-          // Make headings inline and not full-width
-          h1: ({ node, ...props }) => (
-            <p className="inline text-xl font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-              {props.children}
-            </p>
-          ),
-          h2: ({ node, ...props }) => (
-            <p className="inline text-lg font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-              {props.children}
-            </p>
-          ),
-          h3: ({ node, ...props }) => (
-            <h3 className="inline text-base font-semibold mb-2 mt-1 leading-snug text-left break-words" {...props}>
-              {props.children}
-            </h3>
-          ),
-          p: ({ node, ...props }) => (
-            <p className="mb-2 last:mb-0 text-left break-words" {...props} />
-          ),
-          li: ({ node, ...props }) => <li className="mb-1 text-left break-words" {...props} />,
-          code: ({ inline, className, children, ...props }) => (
-            <code
-              className={`${inline ? "px-1 py-0.5 rounded bg-gray-200" : ""} break-words`}
-              {...props}
-            >
-              {children}
-            </code>
-          ),
-        }}
-      >
+      <AnswerMarkdown>
         {displayText || ""}
-      </ReactMarkdown>
+      </AnswerMarkdown>
       {isStreaming && (
         <span className="inline-block w-2 h-4 bg-gray-600 ml-1 animate-pulse" />
       )}
