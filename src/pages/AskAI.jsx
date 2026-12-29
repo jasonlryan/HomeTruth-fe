@@ -1,3 +1,4 @@
+import { getPropertyContextFromLocation } from "../utils/askPropertyContext";
 import useSavedItemQuota from "../hooks/useSavedItemQuota";
 import SavedItemLimit from "../components/SavedItemLimit";
 import SourceReview from "../components/SourceReview";
@@ -29,22 +30,6 @@ import {
   FREE_TIER_LIMITS,
   isLimitErrorMessage,
 } from "../utils/saveGating";
-
-const getPropertyContextFromLocation = (location) => {
-  const params = new URLSearchParams(location.search || "");
-  const rawPropertyId = location.state?.propertyId ?? params.get("propertyId");
-  const propertyId = Number.parseInt(rawPropertyId, 10);
-
-  if (!Number.isInteger(propertyId) || propertyId <= 0) return null;
-
-  return {
-    id: propertyId,
-    label:
-      location.state?.propertyLabel ||
-      params.get("propertyLabel") ||
-      `Property ${propertyId}`,
-  };
-};
 
 function PropertyContextNotice({ context, onClear }) {
   if (!context) return null;

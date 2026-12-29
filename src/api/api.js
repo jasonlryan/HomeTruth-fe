@@ -1,42 +1,6 @@
 import { surveyTopic } from "../features/surveys/surveyTopic";
-import axios from "axios";
-import { clearLocalInsurerSession, routeLocalInsurerRequest } from "../utils/localInsurerSession";
-
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  withCredentials: true,
-});
-
-const requestSessions = new WeakMap();
-
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem("token");
-    if (token && !["/api/auth/login", "/api/auth/register"].includes(config.url)) {
-      config.headers["Authorization"] = token;
-    }
-    const routed = routeLocalInsurerRequest(config, token);
-    requestSessions.set(routed, token);
-    return routed;
-  },
-  (error) => Promise.reject(error)
-);
-
-const assertCurrentRequestSession = (config) => {
-  if (config && requestSessions.has(config) &&
-      requestSessions.get(config) !== localStorage.getItem("token")) {
-    throw new Error("Your account changed while this request was in progress. Please retry.");
-  }
-};
-api.interceptors.response.use(
-  response => { assertCurrentRequestSession(response.config); return response; },
-  error => {
-    try { assertCurrentRequestSession(error.config); } catch (changed) { return Promise.reject(changed); }
-    return Promise.reject(error);
-  },
-);
+import api from "./client";
+import { clearLocalInsurerSession } from "../utils/localInsurerSession";
 
 // --- AUTH APIs ---
 export const loginUser = async ({ email, password }) => {
@@ -85,77 +49,17 @@ export const askPropertySearch = async (message) => {
   return res.data;
 };
 
-
-export const startAIBudgetChat = async () => {
-  const res = await api.post("/api/budget-calculation/start-ai-chat");
-  return res.data?.data;
-};
-
-export const continueAIBudgetChat = async (message, budgetCalculationId) => {
-  const res = await api.post("/api/budget-calculation/continue-ai-chat", {
-    userMessage: message,
-    budgetCalculationId,
-  });
-  return res.data?.data;
-};
-
-export const updateBudgetCalculationName = async (budgetCalculationId, name) => {
-  const res = await api.patch(`/api/budget-calculation/${budgetCalculationId}/name`, {
-    name,
-  });
-  return res.data;
-};
-
-export const getBudgetConversationStatus = async (budgetCalculationId) => {
-  const res = await api.get(`/api/budget-calculation/status/${budgetCalculationId}`);
-  return res.data?.data;
-};
-
-export const getSavedBudgets = async () => {
-  const res = await api.get("/api/budget-calculation/allSaved");
-  return res.data;
-};
-
-
-export const getEstimate = async (budgetCalculationId) => {
-  const res = await api.post(`/api/budget-calculation/generate-estimate/${budgetCalculationId}`);
-  return res.data?.data;
-};
-
-
-export const markBudgetCalculationAsSaved = async (budgetCalculationId, name) => {
-  const res = await api.patch(`/api/budget-calculation/${budgetCalculationId}/save/${name}`);
-  return res.data?.data;
-};
-
-export const getSavedCalculationCount = async () => {
-  try {
-    const res = await api.get("/api/budget-calculation/allSaved");
-    const saved = res.data;
-
-    if (Array.isArray(saved)) {
-      return saved.length;
-    }
-
-    if (Array.isArray(saved?.data)) {
-      return saved.data.length;
-    }
-    if (Array.isArray(saved?.savedCalculations)) {
-      return saved.savedCalculations.length;
-    }
-
-    return 0;
-  } catch (err) {
-    console.error("❌ Failed to fetch saved calculations:", err);
-    return 0;
-  }
-};
-
-
-export const updateBudgetCalculationAll = async (budgetCalculationId, payload) => {
-  const res = await api.put(`/api/budget-calculation/update-all/${budgetCalculationId}`, payload);
-  return res.data;
-};
+export {
+  startAIBudgetChat,
+  continueAIBudgetChat,
+  updateBudgetCalculationName,
+  getBudgetConversationStatus,
+  getSavedBudgets,
+  getEstimate,
+  markBudgetCalculationAsSaved,
+  getSavedCalculationCount,
+  updateBudgetCalculationAll,
+} from "./budget";
 
 // --- Quiz APIs ---
 export const getQuizQuestions = async () => {
@@ -317,39 +221,12 @@ export const deleteAIChatConversation = async (conversationId) => {
   return res.data;
 };
 
-export const saveNote = async ({ chat_history_id, title }) => {
-  const res = await api.post("/api/saved-notes/", {
-    chat_history_id,
-    title,
-  });
-  return res.data;
-};
-
-export const getSavedNotes = async () => {
-  const res = await api.get("/api/saved-notes");
-  const notes = res.data?.data?.notes;
-  return Array.isArray(notes) ? notes : [];
-};
-
-// New API function for all saved items with pagination and search
-export const getAllSavedItems = async (params = {}) => {
-  const queryParams = new URLSearchParams();
-  
-  // Add pagination parameters
-  if (params.page) queryParams.append('page', params.page);
-  if (params.limit) queryParams.append('limit', params.limit);
-  
-  // Add search parameter
-  if (params.search) queryParams.append('search', params.search);
-  
-  const res = await api.get(`/api/saved-notes/all-saved-items?${queryParams.toString()}`);
-  return res.data;
-};
-
-export const updateSavedNoteTitle = async (noteId, title) => {
-  const res = await api.put(`/api/saved-notes/${noteId}`, { title });
-  return res.data;
-};
+export {
+  saveNote,
+  getSavedNotes,
+  getAllSavedItems,
+  updateSavedNoteTitle,
+} from "./savedItems";
 
 export const askAnonymousAI = async (message, sessionId = null) => {
   const res = await api.post("/api/ai_chat/anonymous", {
@@ -584,54 +461,15 @@ export const getDocumentPreview = async (documentId) => {
   return res.data;
 };
 
-// --- Knowledge Base Admin APIs ---
-export const getIndexedRecords = async (cursor) => {
-  const res = await api.get("/api/documents/knowledge/records", {
-    params: cursor == null ? {} : { cursor },
-  });
-  return res.data;
-};
-
-export const addKnowledgeBaseEntry = async (payload) => {
-  const res = await api.post("/api/documents/knowledge", payload);
-  return res.data;
-};
-
-export const getKnowledgeBaseDocuments = async (params = {}) => {
-  const queryParams = new URLSearchParams();
-  
-  if (params.page) queryParams.append('page', params.page);
-  if (params.limit) queryParams.append('limit', params.limit);
-  if (params.search) queryParams.append('search', params.search);
-
-  const queryString = queryParams.toString();
-  const url = `/api/documents/documents${queryString ? `?${queryString}` : ''}`;
-  
-  const res = await api.get(url);
-  return res.data;
-};
-
-export const getKnowledgeBaseStats = async () => {
-  const res = await api.get("/api/documents/knowledge/stats");
-  return res.data;
-};
-
-export const deleteKnowledgeBaseDocument = async (documentId) => {
-  const res = await api.delete(`/api/documents/documents/${documentId}`);
-  return res.data;
-};
-
-export const getKnowledgeBaseDocumentPreview = async (documentId) => {
-  const res = await api.get(`/api/documents/documents/${documentId}/preview`);
-  return res.data;
-};
-
-export const downloadKnowledgeBaseDocument = async (documentId) => {
-  const res = await api.get(`/api/documents/documents/${documentId}/download`, {
-    responseType: 'blob',
-  });
-  return res;
-};
+export {
+  getIndexedRecords,
+  addKnowledgeBaseEntry,
+  getKnowledgeBaseDocuments,
+  getKnowledgeBaseStats,
+  deleteKnowledgeBaseDocument,
+  getKnowledgeBaseDocumentPreview,
+  downloadKnowledgeBaseDocument,
+} from "./documentLibrary";
 
 // --- Waitlist API ---
 export const joinWaitlist = async ({ email }) => {
