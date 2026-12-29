@@ -2,14 +2,14 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom";
 import KnowledgeBaseAdmin from "./KnowledgeBaseAdmin";
 import { getKnowledgeBaseDocuments as list, deleteKnowledgeBaseDocument as remove,
-  addKnowledgeBaseEntry as add, uploadDocument as upload } from "../api/api";
+  addKnowledgeBaseEntry as add } from "../api/api";
 
 jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: { role: "admin" } }) }));
 jest.mock("./IndexedRecords", () => () => null);
 jest.mock("jspdf", () => jest.fn());
 jest.mock("../api/api", () => ({
   getKnowledgeBaseDocuments: jest.fn(), deleteKnowledgeBaseDocument: jest.fn(),
-  addKnowledgeBaseEntry: jest.fn(), uploadDocument: jest.fn(),
+  addKnowledgeBaseEntry: jest.fn(),
 }));
 
 const response = (title, total = 1) => ({
@@ -109,7 +109,10 @@ test("adding a file refreshes the active filter", async () => {
   });
   click("Add to Knowledge Base");
   await waitFor(() => expect(add).toHaveBeenCalled());
-  expect(upload).toHaveBeenCalledTimes(1);
+  const form = add.mock.calls[0][0];
+  expect(form.get("document").name).toBe("winter.pdf");
+  expect(form.get("documentId")).toBe("winter-id");
+  expect(JSON.parse(form.get("tags"))).toEqual(["homebuying"]);
   expect(await screen.findByText("Winter guide", {}, { timeout: 4000 })).toBeVisible();
   expect(list).toHaveBeenLastCalledWith({ page: 1, limit: 10, search: "winter" });
 });

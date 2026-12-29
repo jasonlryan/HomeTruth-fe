@@ -3,7 +3,7 @@ import IndexedRecords from "./IndexedRecords";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { uploadDocument, addKnowledgeBaseEntry, getKnowledgeBaseStats, deleteKnowledgeBaseDocument, getKnowledgeBaseDocumentPreview, downloadKnowledgeBaseDocument } from "../api/api";
+import { addKnowledgeBaseEntry, getKnowledgeBaseStats, deleteKnowledgeBaseDocument, getKnowledgeBaseDocumentPreview, downloadKnowledgeBaseDocument } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import jsPDF from "jspdf";
 
@@ -244,12 +244,12 @@ export default function KnowledgeBaseAdmin() {
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "text/plain",
-        "text/markdown",
       ];
       const maxSize = 10 * 1024 * 1024; // 10MB
 
-      if (!validTypes.includes(file.type) || file.size > maxSize) {
-        setSubmitError("Invalid file. Only PDF, DOCX, TXT, and MD files up to 10MB are allowed.");
+      if (!validTypes.includes(file.type) || !/\.(pdf|docx|txt)$/i.test(file.name) || file.size > maxSize) {
+        setSelectedFile(null);
+        setSubmitError("Invalid file. Only PDF, DOCX, and TXT files up to 10MB are allowed.");
         // Reset the file input so user can select a different file
         if (fileInputRef.current) {
           fileInputRef.current.value = "";
@@ -340,6 +340,11 @@ export default function KnowledgeBaseAdmin() {
       return;
     }
 
+    if (selectedFile && (urls.length || content.trim())) {
+      setSubmitError("Add the file separately from URLs or typed content.");
+      return;
+    }
+
     // Validate URLs if provided
     if (urlInputs.some(url => url.trim().length > 0) && urls.length === 0) {
       setSubmitError("Please enter valid URLs (must start with http:// or https://).");
@@ -426,25 +431,16 @@ export default function KnowledgeBaseAdmin() {
         tags: tags.length > 0 ? tags : undefined,
       };
 
-      // If content is provided, add it to payload
-      // Note: The API might handle content differently, adjust if needed
-      if (content.trim()) {
-        payload.content = content.trim();
-      }
-
-      // Handle file upload separately if file is selected
-      // The file upload might be a separate step, or we might need to include it in the payload
-      // For now, we'll upload the file first if selected, then add the knowledge entry
       if (selectedFile) {
-        const formData = new FormData();
-        formData.append("documents", selectedFile);
-        await uploadDocument(formData);
-        // If file is uploaded, we might not need URL - adjust logic as needed
-        // For now, we'll proceed with the knowledge base entry
+        const form = new FormData();
+        form.append("document", selectedFile);
+        for (const [key, value] of Object.entries(payload)) {
+          if (value !== undefined) form.append(key, Array.isArray(value) ? JSON.stringify(value) : value);
+        }
+        await addKnowledgeBaseEntry(form);
+      } else {
+        await addKnowledgeBaseEntry({ ...payload, content: content.trim() });
       }
-
-      // Call the API to add knowledge base entry
-      await addKnowledgeBaseEntry(payload);
 
       setSubmitSuccess("Knowledge entry added successfully!");
       
@@ -914,14 +910,14 @@ export default function KnowledgeBaseAdmin() {
             {/* Upload Document */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Or Upload Document <span className="text-xs text-gray-500">(at least one of URL, File, or Content required)</span>
+                Upload to the shared knowledge base <span className="text-xs text-gray-500">(PDF, DOCX or TXT up to 10 MB)</span>
               </label>
               <div className="flex items-center gap-3">
                 <input
                   ref={fileInputRef}
                   type="file"
                   onChange={handleFileSelect}
-                  accept=".pdf,.docx,.txt,.md"
+                  accept=".pdf,.docx,.txt"
                   className="hidden"
                 />
                 <button
@@ -933,6 +929,14 @@ export default function KnowledgeBaseAdmin() {
                 <span className="text-sm text-gray-500">
                   {selectedFile ? selectedFile.name : "No file chosen"}
                 </span>
+                {selectedFile && (
+                  <button type="button" className="text-sm underline" onClick={() => {
+                    setSelectedFile(null);
+                    fileInputRef.current.value = "";
+                  }}>
+                    Remove file
+                  </button>
+                )}
               </div>
             </div>
 
