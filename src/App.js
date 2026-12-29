@@ -31,11 +31,7 @@ import Handover from "./pages/Handover";
 import Documents from "./pages/Documents";
 import PropertyProfile from "./pages/PropertyProfile";
 import PartnerOnboarding from "./pages/PartnerOnboarding";
-// import BudgetCalculator from "./pages/budget/NoBudgetCalculator";
 import QuizPage from "./pages/QuizPage";
-// import BudgetHistory from "./pages/budget/BudgetHistory";
-// import BudgetRedirect from "./pages/budget/BudgetRedirector";
-// import BudgetDetail from "./pages/budget/BudgetDetail";
 import CompleteProfile from "./components/CompleteProfileModal";
 import AccountSettings from "./pages/settings/AccountSettings";
 import PreferenceSettings from "./pages/settings/PreferenceSettings";
@@ -248,10 +244,6 @@ function App() {
             <Route path="operations" element={<Navigate to={controlCentreEnabled() ? "/control-centre" : "/dashboard"} replace />} />
             <Route path="home" element={<CustomerHome><Home /></CustomerHome>} />
             <Route path="quiz" element={<QuizPage />} />
-            {/* <Route path="budget" element={<BudgetRedirect />} /> */}
-            {/* <Route path="budget-calculator" element={<BudgetCalculator />} /> */}
-            {/* <Route path="budget-history" element={<BudgetHistory />} /> */}
-            {/* <Route path="budget-history/:id" element={<BudgetDetail />} /> */}
             <Route path="complete-profile" element={<CompleteProfile />} />
             <Route path="saved-notes" element={<SavedNotes />} />
             <Route path="tools" element={<Tools />} />

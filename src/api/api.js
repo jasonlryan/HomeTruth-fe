@@ -80,54 +80,6 @@ export const registerUser = async ({ email, password, confirmPassword, first_nam
   return res.data;
 };
 
-// --- Budget Calculator APIs ---
-// export const calculateBudget = async ({ income, debt, deposit, interest_rate, loan_term }) => {
-//   const res = await api.post("/api/budget-calculation", {
-//     income,
-//     debt,
-//     deposit,
-//     interest_rate,
-//     loan_term,
-//   });
-
-//   return res.data;
-// };
-
-// export const saveBudgetCalculation = async (payload) => {
-//   const res = await api.post("/api/budget-calculation", payload);
-//   return res.data;
-// };
-
-// export const getUserBudgets = async () => {
-//   let userId = localStorage.getItem("userId");
-
-//   if (!userId) {
-//     console.warn("No userId in localStorage – attempting to recover via /auth/me");
-//     try {
-//       const userRes = await getCurrentUser();
-//       userId = userRes?.user?.id;
-//       if (userId) {
-//         localStorage.setItem("userId", userId);
-//       } else {
-//         console.error("❌ Unable to recover user ID from /auth/me");
-//         return [];
-//       }
-//     } catch (err) {
-//       console.error("Failed to recover user from token", err);
-//       return [];
-//     }
-//   }
-
-//   const res = await api.get(`/api/budget-calculation/user/${userId}`);
-//   return res.data;
-// };
-
-// ✅ NEW: Fetch a single budget by its ID
-// export const getBudgetById = async (id) => {
-//   const res = await api.get(`/api/budget-calculation/${id}`);
-//   return res.data;
-// };
-
 export const askPropertySearch = async (message) => {
   const res = await api.post("/api/properties", { message });
   return res.data;
@@ -441,17 +393,6 @@ export const savePreferences = async (preferences) => {
   return res.data;
 };
 
-
-// export const saveNote = async ({ title, content }) => {
-//   const res = await api.post("/api/saved-note", { title, content, tags: ["ai", "chat", "note"] });
-//   return res.data;
-// };
-
-// export const getSavedNotes = async () => {
-//   const res = await api.get("/api/saved-note");
-//   const notes = res.data?.data?.notes;
-//   return Array.isArray(notes) ? notes : [];
-// };
 
 export const getPrivacySettings = async () => {
   const res = await api.get("/api/privacy-settings/");
