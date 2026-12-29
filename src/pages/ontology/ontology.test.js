@@ -157,3 +157,14 @@ test('KAN-62 maps every maintenance table precisely and distinguishes workflow r
     target: 'work_invoices', targetCol: 'property_id, work_order_id, currency, id'
   }));
 });
+
+test('KAN-64 links review storage and preserves the original interactive graph', () => {
+  const model = diagram(ontologyHtml);
+  const atlas = diagram(databaseHtml);
+  for (const [id,table] of [['recommendation','recommendations'],['reviewdecision','recommendation_events'],['action','approved_actions']]) {
+    expect(model.nodes.find(n=>n.id===id)).toMatchObject({planned:false,mapping:[table]});
+    expect(atlas.nodes.find(n=>n.id===table)).toBeTruthy();
+  }
+  expect(atlas.edges).toContainEqual(expect.objectContaining({source:'approved_actions',col:'task_id',target:'property_tasks'}));
+  expect(model.nodes.find(n=>n.id==='intent').mapping).toEqual([]);
+});

@@ -5,6 +5,7 @@ import "./recommendations.css";
 
 function Proposal({ row, submit, busy }) {
   const [mode, setMode] = useState("");
+  if (row.status === "blocked") return <p role="status">{row.title}</p>;
   const open = row.status === "pending";
   const send = (e) => {
     e.preventDefault();
@@ -24,6 +25,7 @@ function Proposal({ row, submit, busy }) {
         {row.dueDate ? " · Due " + row.dueDate : ""}
       </p>
       {row.reason !== row.title && <p>{row.reason}</p>}
+      {row.rationale && <p>{row.rationale}</p>}
       {row.excerpt && (
         <details>
           <summary>Read the source passage</summary>
@@ -135,7 +137,6 @@ export default function RecommendationReview({ home, onApproved }) {
     let current = true;
     const refresh = () => {
       if (current) {
-        setRows([]);
         reload((v) => v + 1);
       }
     };
@@ -184,6 +185,7 @@ export default function RecommendationReview({ home, onApproved }) {
   const pending = rows.filter(
     (r) =>
       r.status === "pending" ||
+      r.status === "blocked" ||
       (r.status === "deferred" &&
         r.reviewOn <= new Date().toISOString().slice(0, 10)),
   );
