@@ -1,3 +1,5 @@
+import useSavedItemQuota from "../hooks/useSavedItemQuota";
+import SavedItemLimit from "../components/SavedItemLimit";
 import SourceReview from "../components/SourceReview";
 import ConcernAskAction, { concernAction } from '../components/ConcernAskAction';
 import { readQuestionHandoff } from "../utils/questionHandoff";
@@ -21,16 +23,11 @@ import {
   getAIChatHistory,
   saveAIChatConversation,
   getSavedNotes,
-  getAllSavedItems,
   saveNote,
   deleteAIChatConversation,
 } from "../api/api";
 import {
   FREE_TIER_LIMITS,
-  PAYWALL_MODAL_TYPES,
-  SAVE_ACTION_TYPES,
-  getSaveGateDecision,
-  getSavedItemsCountFromResponse,
   isLimitErrorMessage,
 } from "../utils/saveGating";
 
@@ -321,30 +318,11 @@ function AskConversation() {
     }
   };
 
-  const refreshSavedNotesCount = async () => {
-    try {
-      const savedItemsResponse = await getAllSavedItems({ page: 1, limit: 100 });
-      const combinedCount = getSavedItemsCountFromResponse(savedItemsResponse);
-      if (typeof combinedCount === "number") {
-        return combinedCount;
-      }
-    } catch (err) {
-      console.error("Error refreshing saved items count:", err);
-    }
+  const quota = useSavedItemQuota(setSaveError);
 
-    try {
-      const notes = await getSavedNotes();
-      const notesCount = Array.isArray(notes) ? notes.length : 0;
-      return notesCount;
-    } catch (err) {
-      console.error("Error refreshing saved notes count:", err);
-      return null;
-    }
-  };
-
-  const openPaywallModal = ({ modalType, count, limit }) => {
+  const openPaywallModal = () => {
     setSaveError(null);
-    setPaywallModal({ modalType, count, limit });
+    setPaywallModal(true);
   };
 
 
@@ -370,25 +348,7 @@ function AskConversation() {
       return; // Already saved, do nothing
     }
 
-    // Resolve note entitlement/quota before any state changes
-    const currentNotesCount = await refreshSavedNotesCount();
-    if (typeof currentNotesCount !== "number") {
-      setSaveError(
-        "Couldn't verify your notes quota right now. Please try again in a moment."
-      );
-      setTimeout(() => setSaveError(null), 5000);
-      return;
-    }
-
-    const noteGate = getSaveGateDecision({
-      actionType: SAVE_ACTION_TYPES.NOTE,
-      currentNotesCount,
-      notesLimit: FREE_TIER_LIMITS.NOTES,
-    });
-    if (!noteGate.allowed) {
-      openPaywallModal(noteGate);
-      return;
-    }
+    if (!(await quota.canSave())) return;
 
     // Use the actual chat history ID from the backend
     // Prefer chatHistoryId if stored, otherwise use the answer.id (which should be the chat_history_id)
@@ -424,8 +384,6 @@ function AskConversation() {
         title: pair.question.content.slice(0, 100),
       });
 
-      // Refresh the actual saved notes count from the backend
-      await refreshSavedNotesCount();
       // Keep local mapping aligned with backend source of truth
       hydrateSavedNoteResponseKeys();
 
@@ -433,10 +391,6 @@ function AskConversation() {
       setSaveSuccess("Note saved successfully!");
       setTimeout(() => setSaveSuccess(null), 2000);
     } catch (err) {
-      console.error("❌ Error saving note:", err);
-      console.error("❌ Error response:", err?.response?.data);
-      console.error("❌ Error message:", err?.response?.data?.message);
-
       // Revert optimistic update on error
       setSavedNoteResponseKeys((prev) => {
         const next = new Set(prev);
@@ -444,23 +398,7 @@ function AskConversation() {
         return next;
       });
 
-      const backendMessage = err?.response?.data?.message || "";
-      if (isLimitErrorMessage(backendMessage)) {
-        const latestCount = await refreshSavedNotesCount();
-        openPaywallModal({
-          modalType: PAYWALL_MODAL_TYPES.NOTES,
-          count:
-            typeof latestCount === "number" ? latestCount : currentNotesCount,
-          limit: FREE_TIER_LIMITS.NOTES,
-        });
-        return;
-      }
-
-      setSaveError(
-        backendMessage ||
-        "Failed to save note. You may have reached the limit."
-      );
-      setTimeout(() => setSaveError(null), 5000);
+      quota.handleSaveError(err);
     }
   };
 
@@ -520,8 +458,6 @@ function AskConversation() {
   }, [location]);
 
   useEffect(() => {
-    // Refresh saved notes count on component mount
-    refreshSavedNotesCount();
     // Hydrate saved icon state from persisted notes
     hydrateSavedNoteResponseKeys();
 
@@ -891,13 +827,8 @@ function AskConversation() {
     const savedSessionsCount = sessions.filter((s) => s.saved).length;
     const isCurrentDisplayedSession = targetSessionId === currentSessionId;
 
-    const sessionGate = getSaveGateDecision({
-      actionType: SAVE_ACTION_TYPES.SESSION,
-      usedSessions: savedSessionsCount,
-      sessionLimit: FREE_TIER_LIMITS.SESSION,
-    });
-    if (!sessionGate.allowed) {
-      openPaywallModal(sessionGate);
+    if (savedSessionsCount >= FREE_TIER_LIMITS.SESSION) {
+      openPaywallModal();
       return;
     }
 
@@ -948,11 +879,7 @@ function AskConversation() {
 
       const backendMessage = err?.response?.data?.message || "";
       if (isLimitErrorMessage(backendMessage)) {
-        openPaywallModal({
-          modalType: PAYWALL_MODAL_TYPES.SESSION,
-          count: Math.max(savedSessionsCount, FREE_TIER_LIMITS.SESSION),
-          limit: FREE_TIER_LIMITS.SESSION,
-        });
+        openPaywallModal();
         return;
       }
 
@@ -1680,6 +1607,7 @@ function AskConversation() {
         </div>
       )}
 
+      <SavedItemLimit quota={quota.reached} onClose={quota.dismiss} />
       {paywallModal && (
         <div className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center">
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 relative text-center">
@@ -1701,16 +1629,12 @@ function AskConversation() {
 
             {/* Title */}
             <h2 className="text-lg font-semibold text-gray-900 mb-2">
-              {paywallModal.modalType === PAYWALL_MODAL_TYPES.SESSION
-                ? "Session Save Limit Reached"
-                : "Note Limit Reached"}
+              Session Save Limit Reached
             </h2>
 
             {/* Message */}
             <p className="text-sm text-gray-600 mb-6">
-              {paywallModal.modalType === PAYWALL_MODAL_TYPES.SESSION
-                ? "You used up all your sessions. To save more, unlock the full experience. Upgrade to Pro and enjoy all the powerful features we offer."
-                : `You currently have ${paywallModal.count} notes. To add more and unlock the full experience, upgrade to Pro and enjoy all the powerful features we offer.`}
+              You used up all your sessions. To save more, unlock the full experience. Upgrade to Pro and enjoy all the powerful features we offer.
             </p>
 
             {/* CTA Button */}

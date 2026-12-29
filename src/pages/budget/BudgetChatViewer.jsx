@@ -1,21 +1,12 @@
+import useSavedItemQuota from "../../hooks/useSavedItemQuota";
+import SavedItemLimit from "../../components/SavedItemLimit";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   getBudgetConversationStatus,
-  getAllSavedItems,
-  getSavedNotes,
   markBudgetCalculationAsSaved,
   updateBudgetCalculationAll,
 } from "../../api/api";
-import {
-  FREE_TIER_LIMITS,
-  PAYWALL_MODAL_TYPES,
-  SAVE_ACTION_TYPES,
-  getSaveGateDecision,
-  getSavedItemsCountFromResponse,
-  isLimitErrorMessage,
-} from "../../utils/saveGating";
-
 export default function BudgetChatViewer() {
   const { id } = useParams();
 
@@ -23,29 +14,12 @@ export default function BudgetChatViewer() {
   const [progress, setProgress] = useState(0);
   const [estimateRange, setEstimateRange] = useState("");
   const [isSaved, setIsSaved] = useState(false);
-  const [showEditPopup, setShowEditPopup] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [editError, setEditError] = useState("");
   const [qaPairs, setQaPairs] = useState([]);
   const [editIndex, setEditIndex] = useState(null);
   const [saveError, setSaveError] = useState("");
-  const [paywallModal, setPaywallModal] = useState(null);
-
-  const refreshSavedNotesCount = async () => {
-    try {
-      const response = await getAllSavedItems({ page: 1, limit: 100 });
-      const count = getSavedItemsCountFromResponse(response);
-      if (typeof count === "number") return count;
-    } catch (err) {
-      console.error("Failed to fetch saved items count:", err);
-    }
-
-    try {
-      const notes = await getSavedNotes();
-      return Array.isArray(notes) ? notes.length : 0;
-    } catch (err) {
-      console.error("Failed to fetch saved notes count:", err);
-      return null;
-    }
-  };
+  const quota = useSavedItemQuota(setSaveError);
 
   useEffect(() => {
     const loadConversation = async () => {
@@ -75,7 +49,7 @@ export default function BudgetChatViewer() {
           res?.fieldsWithAnswers?.map((f) => ({
             fieldName: f.fieldName,
             question: f.question,
-            answer: f.answer !== null ? f.answer : "",
+            answer: f.answer ?? "",
           })) || [];
 
         setQaPairs(pairs);
@@ -88,59 +62,27 @@ export default function BudgetChatViewer() {
   }, [id]);
 
   const handleSave = async () => {
-    setSaveError("");
-    setPaywallModal(null);
-
-    const currentNotesCount = await refreshSavedNotesCount();
-    if (typeof currentNotesCount !== "number") {
-      setSaveError(
-        "Couldn't verify your notes quota right now. Please try again in a moment."
-      );
-      return;
-    }
-
-    const gate = getSaveGateDecision({
-      actionType: SAVE_ACTION_TYPES.BUDGET_NOTE,
-      currentNotesCount,
-      notesLimit: FREE_TIER_LIMITS.NOTES,
-    });
-    if (!gate.allowed) {
-      setPaywallModal(gate);
-      return;
-    }
-
+    if (!(await quota.canSave())) return;
     try {
       await markBudgetCalculationAsSaved(id, "Saved Estimate");
       setIsSaved(true);
     } catch (err) {
-      console.error("Failed to save:", err);
-      const backendMessage = err?.response?.data?.message || "";
-      if (isLimitErrorMessage(backendMessage)) {
-        const latestCount = await refreshSavedNotesCount();
-        setPaywallModal({
-          modalType: PAYWALL_MODAL_TYPES.NOTES,
-          count:
-            typeof latestCount === "number"
-              ? latestCount
-              : currentNotesCount,
-          limit: FREE_TIER_LIMITS.NOTES,
-        });
-        return;
-      }
-
-      setSaveError(backendMessage || "Failed to save calculation. Please try again.");
+      quota.handleSaveError(err);
     }
   };
   const handleUpdate = async () => {
     try {
-      const updatePayload = qaPairs.reduce((acc, { fieldName, answer }) => {
+      const updatePayload = draft.reduce((acc, { fieldName, answer }) => {
         acc[fieldName] = answer;
         return acc;
       }, {});
-      await updateBudgetCalculationAll(id, updatePayload);
-      setShowEditPopup(false);
+      const response = await updateBudgetCalculationAll(id, updatePayload);
+      setQaPairs(draft);
+      setProgress(response?.data?.completionPercentage ?? progress);
+      setEditIndex(null);
+      setDraft(null);
     } catch (err) {
-      console.error("❌ Failed to update:", err);
+      setEditError("Couldn’t update your answers. Please check them and try again.");
     }
   };
 
@@ -240,7 +182,7 @@ export default function BudgetChatViewer() {
                 {isSaved ? "Saved" : "Save"}
               </button>
               <button
-                onClick={() => setShowEditPopup(true)}
+                onClick={() => { setEditIndex(null); setEditError(""); setDraft(qaPairs); }}
                 className="bg-ht-cyan hover:bg-ht-cyan-light text-white px-4 py-2 rounded-md text-sm"
               >
                 Edit My Answers
@@ -255,38 +197,13 @@ export default function BudgetChatViewer() {
           </div>
         )}
 
-        {paywallModal?.modalType === PAYWALL_MODAL_TYPES.NOTES && (
-          <div className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center">
-            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 relative text-center">
-              <button
-                className="absolute top-4 right-4 text-gray-400 hover:text-black"
-                onClick={() => setPaywallModal(null)}
-                aria-label="Close"
-              >
-                x
-              </button>
-              <h2 className="text-lg font-semibold text-gray-900 mb-2">
-                Note Limit Reached
-              </h2>
-              <p className="text-sm text-gray-600 mb-6">
-                {`You currently have ${paywallModal.count} notes. To add more and unlock the full experience, upgrade to Pro and enjoy all the powerful features we offer.`}
-              </p>
-              <button
-                disabled
-                title="Pro tier launching soon."
-                className="w-full bg-gray-400 text-white text-sm font-medium py-3 rounded-xl opacity-50 cursor-not-allowed"
-              >
-                Upgrade to Pro
-              </button>
-            </div>
-          </div>
-        )}
+        <SavedItemLimit quota={quota.reached} onClose={quota.dismiss} />
 
-        {showEditPopup && (
+        {draft && (
           <div className="fixed inset-0 bg-black bg-opacity-40 z-50 backdrop-blur-sm flex items-center justify-center">
             <div className="bg-white rounded-xl shadow-xl max-w-3xl w-full p-6 relative">
               <button
-                onClick={() => setShowEditPopup(false)}
+                onClick={() => setDraft(null)}
                 className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
               >
                 ✕
@@ -295,7 +212,7 @@ export default function BudgetChatViewer() {
                 Project Estimation Questionnaire
               </h2>
               <div className="max-h-[70vh] overflow-y-auto space-y-4">
-                {qaPairs.map((pair, idx) => (
+                {draft.map((pair, idx) => (
                   <div key={`qa-pair-${idx}-${pair.question?.slice(0, 10)}`} className="border rounded p-3 bg-gray-50">
                     <p className="text-sm font-medium text-gray-700 mb-2">
                       {pair.question}
@@ -306,15 +223,15 @@ export default function BudgetChatViewer() {
                         className="bg-white border border-gray-300 rounded px-3 py-2 text-sm text-gray-800 w-full"
                         value={pair.answer}
                         onChange={(e) => {
-                          const updated = [...qaPairs];
-                          updated[idx].answer = e.target.value;
-                          setQaPairs(updated);
+                          const updated = [...draft];
+                          updated[idx] = { ...pair, answer: e.target.value };
+                          setDraft(updated);
                         }}
                       />
                     ) : (
                       <div className="flex justify-between items-center">
                         <div className="bg-gray-200 text-sm text-gray-800 px-3 py-2 rounded w-full">
-                          {pair.answer || "No answer"}
+                          {pair.answer === "" ? "No answer" : pair.answer}
                         </div>
                         <button
                           className="ml-2 text-ht-cyan text-sm"
@@ -327,6 +244,7 @@ export default function BudgetChatViewer() {
                   </div>
                 ))}
               </div>
+              {editError && <p role="alert">{editError}</p>}
               <div className="flex justify-start mt-6 gap-4">
                 <button
                   onClick={handleUpdate}
@@ -335,7 +253,7 @@ export default function BudgetChatViewer() {
                   Update Estimate
                 </button>
                 <button
-                  onClick={() => setShowEditPopup(false)}
+                  onClick={() => setDraft(null)}
                   className="bg-gray-200 text-gray-800 px-4 py-2 rounded text-sm"
                 >
                   Close
