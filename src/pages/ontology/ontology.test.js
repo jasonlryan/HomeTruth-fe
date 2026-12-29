@@ -76,7 +76,7 @@ test('quote workflow maps existing records without claiming completed work', () 
   for (const [id, table] of [['quoterequest', 'quote_requests'], ['quotedispatch', 'quote_dispatches'], ['quotation', 'contractor_quotations']]) {
     expect(data.nodes.find(node => node.id === id)).toEqual(expect.objectContaining({ mapping: [table], planned: false }));
   }
-  expect(data.nodes.find(node => node.id === 'quoterequest').description).toContain('Earlier unsent drafts have no independent revision table');
+  expect(data.nodes.find(node => node.id === 'quoterequest').description).toContain('Legacy drafts are retained in place');
   expect(data.nodes.find(node => node.id === 'quotation').description).toContain('synthetic');
   expect(data.nodes.find(node => node.id === 'quotation').description).toContain('only proposed work');
   for (const [source, target] of [['quoterequest', 'property'], ['quoterequest', 'task'], ['quoterequest', 'evidence'], ['quotedispatch', 'quoterequest'], ['quotation', 'quoterequest'], ['quotation', 'quotedispatch']]) {
@@ -123,4 +123,37 @@ test('partner relationships preserve every relevant atlas FK without inventing d
   }
   expect(concepts.edges.some(edge => edge.source === 'consent' && ['programme', 'campaign', 'staffgrant'].includes(edge.target))).toBe(false);
   expect(ontologyHtml).toContain(`${concepts.nodes.length} concepts · ${concepts.edges.length} relationships`);
+});
+
+test('KAN-62 maps every maintenance table precisely and distinguishes workflow readiness', () => {
+  const model = diagram(ontologyHtml);
+  const atlas = diagram(databaseHtml);
+  const tables = new Map(atlas.nodes.map(n => [n.id, n.columns.map(c => c.name)]));
+  expect(tables.size).toBe(78);
+  expect(atlas.edges).toHaveLength(175);
+  expect(atlas.edges.reduce((n, edge) => n + edge.col.split(', ').length, 0)).toBe(259);
+  for (const edge of atlas.edges) {
+    const source = edge.col.split(', ');
+    const target = edge.targetCol.split(', ');
+    expect(source.length).toBe(target.length);
+    expect(tables.get(edge.source)).toEqual(expect.arrayContaining(source));
+    expect(tables.get(edge.target)).toEqual(expect.arrayContaining(target));
+  }
+  for (const node of model.nodes.filter(n => !n.planned)) {
+    for (const mapping of node.mapping) expect(tables.has(mapping.split('.')[0])).toBe(true);
+  }
+  const migrated = model.nodes.filter(n => n.badge === 'MIGRATED · WORKFLOW PENDING');
+  expect(migrated.flatMap(n => n.mapping).sort()).toEqual([
+    'concern_task_links', 'provider_contacts', 'quote_request_revisions', 'quotation_versions',
+    'quote_decisions', 'work_orders', 'work_order_events', 'work_visits', 'work_visit_events',
+    'work_evidence_links', 'work_invoices', 'payment_records', 'payment_allocations', 'handover_field_links'
+  ].sort());
+  expect(atlas.edges).toContainEqual(expect.objectContaining({
+    source: 'work_orders', col: 'property_id, decision_id, decision',
+    target: 'quote_decisions', targetCol: 'property_id, id, decision'
+  }));
+  expect(atlas.edges).toContainEqual(expect.objectContaining({
+    source: 'payment_allocations', col: 'property_id, work_order_id, currency, invoice_id',
+    target: 'work_invoices', targetCol: 'property_id, work_order_id, currency, id'
+  }));
 });
