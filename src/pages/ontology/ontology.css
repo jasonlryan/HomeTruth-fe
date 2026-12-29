@@ -3,3 +3,6 @@
 .ht-admin-ontology nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 .ht-admin-ontology button[aria-pressed="true"] { color: var(--color-text-on-dark); background: var(--color-surface-dark); }
 .ht-admin-ontology iframe { width: 100%; height: 78vh; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); background: var(--color-surface-default); }
+.ht-admin-ontology { padding: clamp(12px, 2vw, 24px); min-width: 0; }
+.ht-admin-ontology > p { max-width: 80ch; margin: 8px 0; line-height: 1.5; }
+.ht-admin-ontology > a { text-decoration: underline; text-underline-offset: 3px; }
