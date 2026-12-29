@@ -1,4 +1,5 @@
 import { localAddressLookupEnabled } from "../utils/demoEntry";
+import RepairWorkflow, { RepairLink } from '../components/RepairWorkflow';
 import QuoteRequest from '../components/QuoteRequest';
 import { localManualAskEnabled, rememberManualContext } from "../features/items/manualAskContext";
 import { useEffect, useRef, useState } from "react";
@@ -61,7 +62,8 @@ function TaskList({ tasks, empty, profilePath, propertyId, canContribute, userId
                 </Button>
               )}
             </div>
-            {(canOpenPassage || (visitPath && String(task.assignedUserId) === String(userId))) && canContribute && process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED === 'true' && <QuoteRequest key={`${propertyId}:${userId}:${task.id}`} propertyId={propertyId} task={task} />}
+            {canOpenPassage && canContribute && <RepairLink propertyId={propertyId} taskId={task.id} />}
+            {(visitPath && String(task.assignedUserId) === String(userId)) && canContribute && process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED === 'true' && <QuoteRequest key={`${propertyId}:${userId}:${task.id}`} propertyId={propertyId} task={task} />}
           </li>
         );
       })}
@@ -210,6 +212,11 @@ export default function ControlCentre() {
     setFailed(false);
     setAttempt(value => value + 1);
   };
+
+  const repair = params.get("repair");
+  if (selected && requestedId && /^[1-9]\d*$/.test(repair) && process.env.REACT_APP_QUOTE_SIMULATOR_ENABLED === "true") {
+    return <RepairWorkflow key={[user?.id,selectedId,repair].join(":")} propertyId={selectedId} taskId={repair} home={homeLabel(selected)} />;
+  }
 
   return (
     <div className="ht-workspace-page ht-centre">

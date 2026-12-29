@@ -1,0 +1,97 @@
+.repair.ht-workspace-page {
+  max-width: 780px;
+  margin: auto;
+  overflow-wrap: anywhere;
+  padding-bottom: 6rem;
+}
+.repair,
+.repair
+  :is(header, fieldset, section, article, form, .repair-note, details[open]) {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.repair :is(fieldset, article, details, .repair-note) {
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-default);
+}
+.repair h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.repair :is(h2, h3) {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.repair .repair-note {
+  background: var(--surface-subtle, #f5f7f8);
+  white-space: pre-wrap;
+}
+.repair blockquote {
+  border-left: 3px solid var(--color-accent);
+  padding-left: 1rem;
+  white-space: pre-wrap;
+}
+.repair nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+.repair nav button {
+  padding: 12px 10px;
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+}
+.repair nav button[aria-current] {
+  border-color: var(--color-action-primary);
+}
+.repair nav button:disabled {
+  opacity: 0.5;
+}
+.repair summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.repair details[open] > summary {
+  margin-bottom: 1rem;
+}
+.repair .ht-button,
+.repair .ht-status {
+  justify-self: start;
+  white-space: normal;
+}
+.repair [role="alert"] {
+  color: #922711;
+}
+.repair [role="status"] {
+  font-weight: 600;
+}
+.repair [tabindex]:focus {
+  outline: none;
+}
+.repair .ht-field {
+  min-width: 0;
+}
+.repair select {
+  max-width: 100%;
+}
+.repair form {
+  margin-top: 12px;
+}
+@media (max-width: 540px) {
+  .repair nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .repair fieldset {
+    padding: 10px;
+  }
+  .repair article {
+    padding: 12px;
+  }
+}
