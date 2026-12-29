@@ -1,3 +1,5 @@
+import useSavedItemQuota from "../../hooks/useSavedItemQuota";
+import SavedItemLimit from "../../components/SavedItemLimit";
 import HTGlyph from "../../components/HTGlyph";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
@@ -5,19 +7,8 @@ import {
   continueAIBudgetChat,
   getEstimate,
   markBudgetCalculationAsSaved,
-  getAllSavedItems,
-  getSavedNotes,
   startAIBudgetChat,
 } from "../../api/api";
-import {
-  FREE_TIER_LIMITS,
-  PAYWALL_MODAL_TYPES,
-  SAVE_ACTION_TYPES,
-  getSaveGateDecision,
-  getSavedItemsCountFromResponse,
-  isLimitErrorMessage,
-} from "../../utils/saveGating";
-
 export default function BudgetChat() {
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -42,46 +33,14 @@ export default function BudgetChat() {
   const [showTitleModal, setShowTitleModal] = useState(false);
   const [title, setTitle] = useState("");
   const [saveError, setSaveError] = useState("");
-  const [savedCount, setSavedCount] = useState(null);
-  const [paywallModal, setPaywallModal] = useState(null);
-  const MAX_SAVED = FREE_TIER_LIMITS.NOTES;
+  const quota = useSavedItemQuota(setSaveError);
 
   const chatScrollRef = useRef(null);
-
-  const refreshSavedNotesCount = async () => {
-    try {
-      const response = await getAllSavedItems({ page: 1, limit: 100 });
-      const count = getSavedItemsCountFromResponse(response);
-      if (typeof count === "number") {
-        setSavedCount(count);
-        return count;
-      }
-    } catch (err) {
-      console.error("Failed to fetch saved items count:", err);
-    }
-
-    try {
-      const notes = await getSavedNotes();
-      const notesCount = Array.isArray(notes) ? notes.length : 0;
-      setSavedCount(notesCount);
-      return notesCount;
-    } catch (err) {
-      console.error("Failed to fetch saved notes count:", err);
-      return null;
-    }
-  };
 
   useEffect(() => {
     const el = chatScrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
-
-  useEffect(() => {
-    const fetchSavedCount = async () => {
-      await refreshSavedNotesCount();
-    };
-    fetchSavedCount();
-  }, []);
 
   useEffect(() => {
     if (routeBudgetCalculationId && initialReply) {
@@ -203,40 +162,7 @@ export default function BudgetChat() {
 
   // ---- Save button handler: checks notes limit BEFORE opening modal
   const handleSave = async () => {
-    setSaveError("");
-    setPaywallModal(null);
-
-    // 1) Local check first
-    if (savedCount !== null && savedCount >= MAX_SAVED) {
-      const gate = getSaveGateDecision({
-        actionType: SAVE_ACTION_TYPES.BUDGET_NOTE,
-        currentNotesCount: savedCount,
-        notesLimit: FREE_TIER_LIMITS.NOTES,
-      });
-      setPaywallModal(gate);
-      return;
-    }
-
-    // 2) Verify with server
-    const currentCount = await refreshSavedNotesCount();
-    if (typeof currentCount !== "number") {
-      setSaveError(
-        "Couldn't verify your notes quota right now. Please try again in a moment."
-      );
-      return;
-    }
-
-    const gate = getSaveGateDecision({
-      actionType: SAVE_ACTION_TYPES.BUDGET_NOTE,
-      currentNotesCount: currentCount,
-      notesLimit: FREE_TIER_LIMITS.NOTES,
-    });
-    if (!gate.allowed) {
-      setPaywallModal(gate);
-      return;
-    }
-
-    // Passed all checks, open modal
+    if (!(await quota.canSave())) return;
     setShowTitleModal(true);
   };
 
@@ -253,33 +179,9 @@ export default function BudgetChat() {
       setSaveEnabled(false);
       setShowTitleModal(false);
 
-      // Optimistic local bump
-      setSavedCount((prev) => (typeof prev === "number" ? prev + 1 : prev));
-
-      // Refresh from server
-      await refreshSavedNotesCount();
-
       navigate("/saved-notes");
     } catch (err) {
-      console.error("Failed to save budget calculation:", err);
-      const backendMessage = err?.response?.data?.message || "";
-      if (isLimitErrorMessage(backendMessage)) {
-        const latestCount = await refreshSavedNotesCount();
-        setPaywallModal({
-          modalType: PAYWALL_MODAL_TYPES.NOTES,
-          count:
-            typeof latestCount === "number"
-              ? latestCount
-              : typeof savedCount === "number"
-                ? savedCount
-                : 0,
-          limit: FREE_TIER_LIMITS.NOTES,
-        });
-        setShowTitleModal(false);
-        return;
-      }
-
-      setSaveError(backendMessage || "Failed to save calculation. Please try again.");
+      quota.handleSaveError(err);
       setShowTitleModal(false);
     }
   };
@@ -449,32 +351,7 @@ export default function BudgetChat() {
           </>
         )}
 
-        {paywallModal?.modalType === PAYWALL_MODAL_TYPES.NOTES && (
-          <div className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center">
-            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 relative text-center">
-              <button
-                className="absolute top-4 right-4 text-gray-400 hover:text-black"
-                onClick={() => setPaywallModal(null)}
-                aria-label="Close"
-              >
-                x
-              </button>
-              <h2 className="text-lg font-semibold text-gray-900 mb-2">
-                Note Limit Reached
-              </h2>
-              <p className="text-sm text-gray-600 mb-6">
-                {`You currently have ${paywallModal.count} notes. To add more and unlock the full experience, upgrade to Pro and enjoy all the powerful features we offer.`}
-              </p>
-              <button
-                disabled
-                title="Pro tier launching soon."
-                className="w-full bg-gray-400 text-white text-sm font-medium py-3 rounded-xl opacity-50 cursor-not-allowed"
-              >
-                Upgrade to Pro
-              </button>
-            </div>
-          </div>
-        )}
+        <SavedItemLimit quota={quota.reached} onClose={quota.dismiss} />
 
         {/* Title Modal */}
         {showTitleModal && (
