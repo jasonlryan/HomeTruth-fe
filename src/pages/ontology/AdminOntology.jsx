@@ -43,7 +43,7 @@ export default function AdminOntology() {
       const action = event.data;
       if (event.source !== frames.current.guide?.contentWindow || action?.type !== "ontology-guide-jump") return;
       if (action.view !== "ontology" && action.view !== "database") return;
-      pendingJump.current = { type: "ontology-select", view: action.view, node: action.node, mode: action.mode };
+      pendingJump.current = { type: "ontology-select", view: action.view, node: action.node, mode: action.mode, story: action.story };
       setFromGuide(true);
       setActive(action.view);
       buttons.current[action.view]?.focus();
@@ -65,8 +65,7 @@ export default function AdminOntology() {
   return (
     <section className="ht-ui ht-admin-ontology">
       <h1>HomeTruth ontology</h1>
-      <p>29 December 2026 · 50 concepts · 78 tables · 175 foreign keys. The 14 maintenance tables
-        are migrated in the verified KAN-62 snapshot. The new workflows are pending. Item service
+      <p>29 December 2026 · 56 concepts · 81 tables · 183 foreign keys. KAN-64 adds recommendations, review history and approved actions. Item service
         history is enabled in JSON, contractor replies are simulated, and dashed concepts are proposed.</p>
       <a href="https://github.com/jasonlryan/hometruth/blob/main/docs/product/home-maintenance-and-works.md" target="_blank" rel="noopener noreferrer">Maintenance and works contract</a>
       <nav aria-label="Ontology views">

@@ -1,3 +1,4 @@
+import RecommendationReview from "../components/RecommendationReview";
 import { localAddressLookupEnabled } from "../utils/demoEntry";
 import RepairWorkflow, { RepairLink } from '../components/RepairWorkflow';
 import QuoteRequest from '../components/QuoteRequest';
@@ -162,6 +163,7 @@ function HomeTasks({ record, userId }) {
     <>
       <div role="status" className={notice ? "ht-workspace-state" : "sr-only"}>{notice}</div>
       {error && <p role="alert" className="ht-workspace-state">{error}</p>}
+      {canContribute && <RecommendationReview key={userId+":"+propertyId} home={propertyId} onApproved={retry} />}
       <div className="ht-centre-grid">
         <Panel aria-labelledby="centre-upcoming" className="ht-panel ht-centre-section">
           <h2 id="centre-upcoming" className="ht-centre-heading"><HTGlyph name="calendar" size={20} /> Upcoming events</h2>
@@ -229,6 +231,7 @@ export default function ControlCentre() {
         {selected && <div className="ht-centre-row-actions">
           <Link className="ht-workspace-control" to={`/property-profile?propertyId=${encodeURIComponent(selectedId)}`}><HTGlyph name="home" size={18} /> Open home record</Link>
           <Link className="ht-workspace-control" to={`/ask-ai?propertyId=${encodeURIComponent(selectedId)}`} state={{propertyId:selected.property.id, propertyLabel:homeLabel(selected)}}><HTGlyph name="assistant" size={18} /> Ask about this home</Link>
+          {writablePermissions.has(selected.relationship?.permissionLevel) && <Link className="ht-workspace-control" to="/documents" state={{sourcePropertyId:selected.property.id,sourceUserId:user?.id,fromControlCentre:true}}>Upload for this home</Link>}
           {localManualAskEnabled && <Link className="ht-workspace-control" to={`/appliances?home=${encodeURIComponent(selectedId)}`}><HTGlyph name="appliance" size={18} /> Appliances</Link>}
         </div>}
       </header>

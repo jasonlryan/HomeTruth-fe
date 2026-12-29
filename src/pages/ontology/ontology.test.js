@@ -129,9 +129,9 @@ test('KAN-62 maps every maintenance table precisely and distinguishes workflow r
   const model = diagram(ontologyHtml);
   const atlas = diagram(databaseHtml);
   const tables = new Map(atlas.nodes.map(n => [n.id, n.columns.map(c => c.name)]));
-  expect(tables.size).toBe(78);
-  expect(atlas.edges).toHaveLength(175);
-  expect(atlas.edges.reduce((n, edge) => n + edge.col.split(', ').length, 0)).toBe(259);
+  expect(tables.size).toBe(81);
+  expect(atlas.edges).toHaveLength(183);
+  expect(atlas.edges.reduce((n, edge) => n + edge.col.split(', ').length, 0)).toBe(267);
   for (const edge of atlas.edges) {
     const source = edge.col.split(', ');
     const target = edge.targetCol.split(', ');
@@ -142,7 +142,7 @@ test('KAN-62 maps every maintenance table precisely and distinguishes workflow r
   for (const node of model.nodes.filter(n => !n.planned)) {
     for (const mapping of node.mapping) expect(tables.has(mapping.split('.')[0])).toBe(true);
   }
-  const migrated = model.nodes.filter(n => n.badge === 'MIGRATED · WORKFLOW PENDING');
+  const migrated = model.nodes.filter(n => n.badge === 'MIGRATED STORAGE');
   expect(migrated.flatMap(n => n.mapping).sort()).toEqual([
     'concern_task_links', 'provider_contacts', 'quote_request_revisions', 'quotation_versions',
     'quote_decisions', 'work_orders', 'work_order_events', 'work_visits', 'work_visit_events',

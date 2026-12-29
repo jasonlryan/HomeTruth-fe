@@ -1,3 +1,4 @@
+import RecommendationReview from "../components/RecommendationReview";
 import { controlCentreEnabled } from "../utils/localDemo";
 import HTGlyph from "../components/HTGlyph";
 import { useAuth } from "../context/AuthContext";
@@ -7,7 +8,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import PageTitle from "../components/PageTitle";
 import { Status } from "../components/homepage/HomeTruth";
 import "../components/workspace.css";
-import { getUserDocuments, getFollowUpPassage, getUserDocumentRecord, deleteDocument, uploadDocument, updatePropertyPurchase } from "../api/api";
+import { retryRecommendationScan, getUserDocuments, getFollowUpPassage, getUserDocumentRecord, deleteDocument, uploadDocument, updatePropertyPurchase } from "../api/api";
 
 const positiveId = value => /^(?:[1-9]\d*)$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
 
@@ -51,6 +52,7 @@ export default function Documents() {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [scans,setScans]=useState([]);
   const [successMessage, setSuccessMessage] = useState(null);
   const [processingMessage, setProcessingMessage] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 });
@@ -241,6 +243,7 @@ export default function Documents() {
     setSuccessMessage(null);
     setProcessingMessage("Reviewing your document…");
     const succeeded = [];
+    const reviews=[];setScans([]);
     const unavailableForSearch = [];
     const incompleteSearch = [];
     const failureDetails = [];
@@ -258,6 +261,7 @@ export default function Documents() {
         if (response?.success === true && result?.status === "success" && saved &&
             (!hasSourceProperty || Number(saved.property_link?.propertyId) === sourcePropertyId)) {
           succeeded.push(file.name);
+          if(saved.recommendation_review) reviews.push({home:sourcePropertyId,userId,id:saved.id,name:file.name,...saved.recommendation_review});
           if (purchaseContext) {
             try {
               const purchase = await updatePropertyPurchase(sourcePropertyId, purchaseId, {version:linkedPurchaseVersion.current, documentId:saved.id});
@@ -285,6 +289,7 @@ export default function Documents() {
     if (!current()) return;
     if (succeeded.length) await fetchDocuments();
     if (!current()) return;
+    setScans(reviews);
     const searchNotes = [
       unavailableForSearch.length ? `Search is currently unavailable for: ${unavailableForSearch.join(", ")}.` : "",
       incompleteSearch.length ? `Search is available for only part of: ${incompleteSearch.join(", ")}.` : "",
@@ -625,6 +630,13 @@ export default function Documents() {
 
         {/* Error / Success / Loading */}
         {error && <p className="ht-workspace-state mb-4" role="alert">{error}</p>}
+        {hasSourceProperty && scans.filter(r=>r.home===sourcePropertyId&&r.userId===userId).map(r=><div key={r.id} className="ht-workspace-state" role="status">
+          {r.name} · {r.unsupported?'Automatic review requires a searchable PDF.':r.retry?<button onClick={async()=>{
+            try{const result=await retryRecommendationScan(r.home,r.id);setScans(all=>all.map(item=>item===r?{...item,retry:false,...result}:item))}
+            catch{setError("The document could not be reviewed. Check access and use a searchable PDF.")}
+          }}>Review unavailable · Retry</button>:<>{r.partial?'First 50 pages reviewed. ':''}{r.count?r.count+' new suggestion(s).':'No new suggestions.'}</>}
+        </div>)}
+        {hasSourceProperty && scans.some(r=>r.home===sourcePropertyId&&r.userId===userId&&!r.unsupported&&!r.retry)&&<RecommendationReview key={userId+":"+sourcePropertyId+":"+scans.map(r=>r.id).join("-")} home={sourcePropertyId} onApproved={()=>setSuccessMessage("Follow-up added to this home’s Control Centre.")}/>}
         {successMessage && <p className="ht-workspace-state mb-4" role="status">{successMessage}</p>}
         {loading && (
           <div className="ht-workspace-state" role="status">
