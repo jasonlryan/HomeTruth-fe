@@ -1164,3 +1164,10 @@ export async function repairRecord(home, task, body) {
   }
   return (await (body ? api.post(path, body) : api.get(path))).data.data;
 }
+
+export const listRecommendations = async home =>
+  (await api.get(`/api/property-records/${home}/recommendations`)).data.data;
+export const reviewRecommendation = async (home,id,decision) =>
+  (await api.post(`/api/property-records/${home}/recommendations/${id}/decision`,decision)).data.data;
+export const retryRecommendationScan = async (home,id) =>
+  (await api.post(`/api/property-records/${home}/recommendation-sources/${id}/retry`)).data.data;

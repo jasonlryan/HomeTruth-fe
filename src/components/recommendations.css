@@ -1,0 +1,42 @@
+.ht-rec {
+  padding: 1rem 0;
+  border-top: 1px solid #d2e1e7;
+  overflow-wrap: anywhere;
+}
+.ht-rec h3 {
+  font-size: 1.1rem;
+  margin: 0.5rem 0;
+}
+.ht-rec p,
+.ht-rec details {
+  margin: 0.5rem 0;
+}
+.ht-rec blockquote {
+  white-space: pre-line;
+  border-left: 3px solid #007486;
+  padding: 0.6rem 1rem;
+  margin: 0.5rem 0;
+}
+.ht-rec > div,
+.ht-rec form > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.ht-rec label {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.6rem;
+}
+.ht-rec input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem;
+  border: 1px solid #71848e;
+  border-radius: 6px;
+}
+.ht-rec summary {
+  cursor: pointer;
+  color: #006477;
+}
