@@ -1,3 +1,4 @@
+import SourceReview from "../components/SourceReview";
 import { controlCentreEnabled } from "../utils/localDemo";
 import { localManualAskEnabled, rememberManualContext } from "../features/items/manualAskContext";
 import HTGlyph from "../components/HTGlyph";
@@ -245,7 +246,7 @@ function PreventionTasksPanel({
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-2 md:justify-end">
+                  {task.sourceModel==="Recommendation"?<span>Record the result in home suggestions above.</span>:<div className="flex flex-wrap gap-2 md:justify-end">
                     <button
                       type="button"
                       onClick={() => onUpdateStatus(task.id, "completed")}
@@ -277,7 +278,7 @@ function PreventionTasksPanel({
                       <HTGlyph name="blocked" size={15} aria-hidden="true" />
                       Not relevant
                     </button>
-                  </div>
+                  </div>}
                 </div>
               </article>
             );
@@ -853,6 +854,7 @@ export default function PropertyProfile() {
               <PropertyPurchases propertyId={selectedRecord.property.id} userId={userId} hash={location.hash}
                 canWrite={['manage', 'contribute', 'admin'].includes(selectedRecord.relationship?.permissionLevel)} />
 
+              {['manage','contribute','admin'].includes(selectedRecord.relationship?.permissionLevel)&&<SourceReview key={selectedRecord.property.id} context={{area:"home",home:Number(selectedRecord.property.id)}} onChange={()=>loadTasks(selectedRecord.property.id)}/>}
               <PreventionTasksPanel
                 tasks={openTasks}
                 loading={tasksLoading}

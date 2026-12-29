@@ -1,3 +1,4 @@
+import SourceReview from "../components/SourceReview";
 import ConcernAskAction, { concernAction } from '../components/ConcernAskAction';
 import { readQuestionHandoff } from "../utils/questionHandoff";
 import HandoverAskAction, { handoverAction } from '../components/HandoverAskAction';
@@ -1250,6 +1251,7 @@ function AskConversation() {
 
 
       <main className="flex-1 flex flex-col px-4 py-4 overflow-hidden sm:px-8">
+        {String(currentSessionId).startsWith("guest_") && <SourceReview key={currentSessionId} context={{area:"exchange",conversation:currentSessionId}}/>}
         <div className="flex flex-col gap-3 mb-6 shrink-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-3 flex-1 sm:flex-row sm:items-center sm:gap-4">
             {!isChatHistoryVisible && (
