@@ -1,3 +1,4 @@
+import SourceReview from "../components/SourceReview";
 import ConcernAskAction, { concernAction } from '../components/ConcernAskAction';
 import { readQuestionHandoff } from "../utils/questionHandoff";
 import HandoverAskAction, { handoverAction } from '../components/HandoverAskAction';
@@ -565,9 +566,10 @@ function AskConversation() {
   const GUEST_CHAT_MESSAGES_TO_RESTORE = "guest_chat_messages_to_restore";
 
   useEffect(() => {
+    const restored = new URLSearchParams(location.search).get("conversation");
     const id =
       location.state?.conversationId ||
-      (localManualAskEnabled ? new URLSearchParams(location.search).get("conversation") : null) ||
+      (localManualAskEnabled || /^guest_[0-9a-f-]{36}$/i.test(restored || "") ? restored : null) ||
       null;
     const claimId = id && String(id).trim() !== "" ? id : null;
 
@@ -1250,6 +1252,7 @@ function AskConversation() {
 
 
       <main className="flex-1 flex flex-col px-4 py-4 overflow-hidden sm:px-8">
+        {String(currentSessionId).startsWith("guest_") && <SourceReview key={currentSessionId} context={{area:"exchange",conversation:currentSessionId}}/>}
         <div className="flex flex-col gap-3 mb-6 shrink-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-3 flex-1 sm:flex-row sm:items-center sm:gap-4">
             {!isChatHistoryVisible && (

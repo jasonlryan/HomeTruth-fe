@@ -1,0 +1,47 @@
+.ht-source-review {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  max-height: 65vh;
+  overflow: auto;
+  color: #172c37;
+  background: #fff;
+}
+.ht-source-review article {
+  padding-block: 1rem;
+  border-top: 1px solid #b9c8cb;
+  margin-top: 1rem;
+}
+.ht-source-review h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.ht-source-review p,
+.ht-source-review label {
+  display: block;
+  margin: 0.6rem 0;
+}
+.ht-source-review :is(input:not([type="checkbox"]), select) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid #63757c;
+  border-radius: 0.5rem;
+  color: #172c37;
+  background: white;
+}
+.ht-source-review button {
+  margin: 0.35rem 0.4rem 0.35rem 0;
+  white-space: normal;
+  max-width: 100%;
+  min-height: 44px;
+}
+.ht-source-review :focus-visible {
+  outline: 3px solid #6d3689;
+  outline-offset: 2px;
+}
+@media print {
+  .ht-source-review {
+    display: none !important;
+  }
+}

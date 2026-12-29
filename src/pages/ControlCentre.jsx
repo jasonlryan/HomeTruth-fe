@@ -1,3 +1,4 @@
+import SourceReview from "../components/SourceReview";
 import RecommendationReview from "../components/RecommendationReview";
 import { localAddressLookupEnabled } from "../utils/demoEntry";
 import RepairWorkflow, { RepairLink } from '../components/RepairWorkflow';
@@ -164,6 +165,7 @@ function HomeTasks({ record, userId }) {
       <div role="status" className={notice ? "ht-workspace-state" : "sr-only"}>{notice}</div>
       {error && <p role="alert" className="ht-workspace-state">{error}</p>}
       {canContribute && <RecommendationReview key={userId+":"+propertyId} home={propertyId} onApproved={retry} />}
+      {canContribute && <SourceReview key={"home-"+userId+":"+propertyId} context={{area:"home",home:Number(propertyId)}} onChange={()=>setAttempt(n=>n+1)}/> }
       <div className="ht-centre-grid">
         <Panel aria-labelledby="centre-upcoming" className="ht-panel ht-centre-section">
           <h2 id="centre-upcoming" className="ht-centre-heading"><HTGlyph name="calendar" size={20} /> Upcoming events</h2>
