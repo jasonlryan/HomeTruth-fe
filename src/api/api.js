@@ -1153,3 +1153,14 @@ export const updatePropertyPurchase = async (propertyId, purchaseId, payload) =>
   const res = await api.patch(`/api/property-records/${encodeURIComponent(propertyId)}/purchases/${encodeURIComponent(purchaseId)}`, payload);
   return res.data?.data?.purchase;
 };
+
+export async function repairRecord(home, task, body) {
+  const base = "/api/property-records/" + encodeURIComponent(home);
+  const path = base + "/tasks/" + encodeURIComponent(task) + "/works";
+  if (body?.action === "review") {
+    const { concernId, review } = body;
+    await api.post(base + "/concerns" + (concernId ? "/" + encodeURIComponent(concernId) + "/associations" : ""), review);
+    return (await api.get(path)).data.data;
+  }
+  return (await (body ? api.post(path, body) : api.get(path))).data.data;
+}

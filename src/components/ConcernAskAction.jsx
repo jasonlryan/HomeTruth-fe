@@ -1,3 +1,4 @@
+import { RepairLink } from './RepairWorkflow';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resumeConcernQuestion } from '../api/api';
@@ -48,6 +49,7 @@ function ConcernTask({ question, messageId, conversationId, action, initialResul
   return <section aria-label="Evidence for your question" className="mt-3 space-y-3">
     {!result && !error && <p role="status">Checking the current evidence for your question…</p>}
     {currentAction?.actionId === 'select_property_concern' && currentAction.options?.map(option => <button key={option.concernId} type="button" className="mr-2 rounded border px-3 py-2" disabled={busy} onClick={() => choose(option.concernId)}>{option.label}</button>)}
+    {[...new Set(account?.assertions?.flatMap(a => a.workflow?.map(t => t.taskId) || []) || [])].map(id => <RepairLink key={id} propertyId={account.propertyId} taskId={id} />)}
     {account?.sources?.map((citation, index) => <article key={index} className="space-y-2">
       <blockquote className="border-l-2 pl-3">{citation.excerpt}</blockquote>
       <p className="text-sm">[{citation.citationNumber || index + 1}] Source: {citation.documentId ? <Link className="underline" to={`/documents?preview=${encodeURIComponent(citation.documentId)}`}>{citation.documentName || 'Source document'}</Link> : citation.documentName || 'Source document'}{citation.pageNumber ? `, page ${citation.pageNumber}` : ''}</p>

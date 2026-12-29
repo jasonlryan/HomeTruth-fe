@@ -1,3 +1,4 @@
+import { RepairLink } from '../../components/RepairWorkflow';
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPropertyFollowUp } from "../../api/api";
@@ -62,6 +63,7 @@ export default function SurveyFindingFollowUp({ propertyId, passage, suggestedTi
 
   if (!hasSurveyLocator(passage)) return null;
   if (saved) return <div className="space-y-2">
+    <RepairLink propertyId={propertyId} taskId={saved.id} />
     <p role="status">Follow-up saved with this survey passage.</p>
     <Link className="ht-workspace-link" to={`/control-centre?propertyId=${encodeURIComponent(propertyId)}`}>Open Control centre</Link>
     <Link className="ht-workspace-link ml-3" to={`/documents?propertyId=${encodeURIComponent(propertyId)}&followUp=${encodeURIComponent(saved.id)}`}>Open saved survey passage</Link>
