@@ -97,7 +97,7 @@ export default function DataPrivacySettings() {
             Personalisation preferences
           </h2>
           <p className="text-sm text-gray-500 mb-4">
-            Control how your behavior and quiz responses are used to tailor
+            Control how your behavior and profile answers are used to tailor
             suggestions and tone.
           </p>
           <ToggleRow

@@ -447,7 +447,7 @@ export default function AdminReportingDashboard() {
           />
           <KPICard
             icon="task"
-            label="Quiz Completed"
+            label="Profile questions completed"
             value={formatNumber(kpis.quizCompletedCount)}
             subtitle={`of ${formatNumber(kpis.totalQuizUsers)} users`}
             color="indigo"
