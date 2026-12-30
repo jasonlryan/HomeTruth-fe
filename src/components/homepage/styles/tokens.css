@@ -48,10 +48,17 @@
   --color-border-default: var(--ht-light-grey);
 
   /* --- Typography -------------------------------------- */
-  --font-base: "HomeTruth Gill Sans", "Gill Sans", "Gill Sans MT", -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-weight-light: 300;
+  --font-heading: Cabin, Arial, sans-serif;
+  --font-reading: Inter, system-ui, sans-serif;
+  --font-base: var(--font-reading);
   --font-weight-regular: 400;
-  --font-weight-bold: 700;
+  --font-weight-semibold: 600;
+  --font-size-title: 40px;
+  --font-size-section: 24px;
+  --font-size-subheading: 18px;
+  --font-size-intro: 16px;
+  --font-size-body: 14px;
+  --font-size-label: 12px;
 
   /* --- Spacing (8px base) ------------------------------ */
   --space-0: 0px;

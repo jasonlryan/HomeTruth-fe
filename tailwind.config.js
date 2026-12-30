@@ -1,15 +1,21 @@
 // tailwind.config.js
 
-const brandFont = ['HomeTruth Gill Sans', 'Gill Sans', 'Gill Sans MT', '-apple-system', 'Helvetica Neue', 'Arial', 'sans-serif'];
-const chatFont = ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'];
+const brandFont = ['Inter', 'system-ui', 'sans-serif'];
+const chatFont = brandFont;
 
 module.exports = {
   content: [
     "./src/**/*.{js,jsx,ts,tsx}",
   ],
   theme: {
+    // Existing utilities resolve to the two real cuts shipped with the app.
+    fontWeight: {
+      thin: '400', extralight: '400', light: '400', normal: '400',
+      medium: '600', semibold: '600', bold: '600', extrabold: '600', black: '600',
+    },
     extend: {
       fontFamily: {
+        heading: ['Cabin', 'Arial', 'sans-serif'],
         brand: brandFont,
         chat: chatFont,
         sans: brandFont,

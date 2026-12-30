@@ -20,7 +20,7 @@
 .ht-manual-example h2 {display:inline-grid;grid-template-columns:auto 1fr;align-items:first baseline;gap:var(--space-2);font-size:20px}
 .ht-manual-example dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--space-4);margin-top:var(--space-4)}
 .ht-manual-example dt {color:var(--reading-ink)}
-.ht-manual-example dd {margin-top:var(--space-1);font-weight:500}
+.ht-manual-example dd {margin-top:var(--space-1);font-weight:600}
 .ht-manual-steps {display:grid;gap:var(--space-2);padding-inline-start:var(--space-6);list-style:decimal}
 
 .ht-demo-accounts {display:grid;gap:var(--space-4);margin-top:var(--space-8)}
