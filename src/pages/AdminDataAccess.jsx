@@ -1,3 +1,4 @@
+import { formatDate, LoadingSkeleton } from "../components/AdminDisplay";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -5,15 +6,6 @@ import {
   getAdminUserDetail,
   exportAdminUsers,
 } from "../api/api";
-
-function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function PlanBadge({ type }) {
   if (type === "pro") {
@@ -28,10 +20,6 @@ function PlanBadge({ type }) {
       Free
     </span>
   );
-}
-
-function LoadingSkeleton({ className = "" }) {
-  return <div className={`animate-pulse bg-gray-100 rounded-lg ${className}`} />;
 }
 
 // ─── User Detail Drawer ────────────────────────────
