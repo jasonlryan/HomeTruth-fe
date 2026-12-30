@@ -45,7 +45,3 @@ export function getDemoHomeHistory(record, email, enabled) {
     };
   });
 }
-
-export const isDemoWorkspaceUser = (email) =>
-  process.env.REACT_APP_HOMEOWNER_DEMO === "true" &&
-  email === "maya.demo@example.invalid";
