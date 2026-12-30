@@ -1,8 +1,8 @@
 import "../../components/workspace.css";
 import HTGlyph from "../../components/HTGlyph";
-import { useState, useEffect } from "react";
+import useSettingsForm from "./useSettingsForm";
 import PageTitle from "../../components/PageTitle";
-import api, { resetPrivacySettings } from "../../api/api";
+import { getPrivacySettings, updatePrivacySettings, resetPrivacySettings } from "../../api/api";
 
 const defaultSettings = {
   enableBehaviorBasedPersonalization: true,
@@ -12,69 +12,25 @@ const defaultSettings = {
   disableDocumentRetention: true,
 };
 
+const adapter = {
+  defaults: defaultSettings,
+  load: getPrivacySettings,
+  loadError: "⚠️ Failed to load settings from server.",
+  reset: resetPrivacySettings,
+  save(settings) {
+    const days = settings.documentRetentionPeriod;
+    if (days < 0 || days > 3650) throw new Error("Invalid retention period");
+    const payload = {};
+    for (const key of [...Object.keys(defaultSettings), "optOutOfAttitudinalProfiling", "documentRetentionPeriod", "id"]) {
+      if (key in settings) payload[key] = settings[key];
+    }
+    return updatePrivacySettings(payload);
+  },
+};
+
 export default function DataPrivacySettings() {
-  const [settings, setSettings] = useState(defaultSettings);
-  const [settingsId, setSettingsId] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [saveStatus, setSaveStatus] = useState(null); // "success" | "error" | null
-
-  useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const res = await api.get("/api/privacy-settings/");
-        const data = res.data?.data;
-        setSettings((prev) => ({
-          ...prev,
-          ...data,
-        }));
-        setSettingsId(data?.id || null);
-      } catch (err) {
-        console.error("Error loading settings:", err);
-        setError("⚠️ Failed to load settings from server.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchSettings();
-  }, []);
-
-  const toggle = (key) =>
-    setSettings((prev) => ({ ...prev, [key]: !prev[key] }));
-
-  const saveSettings = async () => {
-    if (settings.documentRetentionPeriod < 0) {
-      setSaveStatus("error");
-      setTimeout(() => setSaveStatus(null), 3000);
-      return;
-    }
-
-    try {
-      const payload = settingsId
-        ? { ...settings, id: settingsId }
-        : { ...settings };
-      await api.put("/api/privacy-settings/", payload);
-      setSaveStatus("success");
-    } catch (err) {
-      console.error("Save error:", err);
-      setSaveStatus("error");
-    } finally {
-      setTimeout(() => setSaveStatus(null), 3000);
-    }
-  };
-
-  const handleReset = async () => {
-    try {
-      const res = await resetPrivacySettings();
-      setSettings((prev) => ({ ...prev, ...res }));
-      setSaveStatus("success");
-    } catch (err) {
-      console.error("Reset error:", err);
-      setSaveStatus("error");
-    } finally {
-      setTimeout(() => setSaveStatus(null), 3000);
-    }
-  };
+  const { settings, loading, saving, error, saveStatus, toggle, saveSettings, handleReset } =
+    useSettingsForm(adapter);
 
   if (loading) return <div className="p-4">Loading settings...</div>;
   if (error) return <div className="p-4 text-red-500">{error}</div>;
@@ -181,12 +137,14 @@ export default function DataPrivacySettings() {
 
       <div className="flex justify-end gap-2 mb-4">
         <button
+          disabled={saving}
           onClick={handleReset}
           className="px-4 py-2 rounded-lg bg-gray-100 border-ht-cyan text-ht-cyan text-sm hover:bg-gray-200 border"
         >
           Return to Default
         </button>
         <button
+          disabled={saving}
           onClick={saveSettings}
           className="px-4 py-2 rounded-lg bg-ht-cyan text-white text-sm hover:bg-ht-cyan-light"
         >

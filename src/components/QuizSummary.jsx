@@ -2,7 +2,6 @@ import HTGlyph from "./HTGlyph";
 import { useEffect, useState } from "react";
 import {
   getQuizAnswers,
-  getQuizQuestions,
   updateAllQuizAnswers,
 } from "../api/api";
 
@@ -55,11 +54,7 @@ export default function QuizEditor() {
   useEffect(() => {
     const fetchAnswers = async () => {
       try {
-        const [answersRes] = await Promise.all([
-          getQuizAnswers(),
-          getQuizQuestions(),
-        ]);
-
+        const answersRes = await getQuizAnswers();
         if (answersRes.success && Array.isArray(answersRes.data)) {
           setAnswers(answersRes.data);
           setCurrentAnswers(generatePrefilledAnswers(answersRes.data));
@@ -122,19 +117,12 @@ export default function QuizEditor() {
       
 
 
-      // Check for success in multiple possible formats
-      const isSuccess = res.success || 
-                       res.data?.success || 
-                       res.status === 200 || 
-                       (res.data && res.data.length > 0);
-
-      if (!isSuccess) {
-        console.warn("Profile request did not complete");
-        showNotification("Failed to save answers. Please try again.", "error");
+      const result = res.data ?? res;
+      if (!result.success || result.results?.some(item => !item.success)) {
+        showNotification("Some profile answers could not be saved. Check your answers and try again.", "error");
         return;
       }
 
-      
       // Show success message to user
       showNotification("Profile saved!", "success");
       
@@ -186,30 +174,12 @@ export default function QuizEditor() {
       
       setAnswers(updatedAnswers);
       
-      // APPROACH 2: Also try to fetch fresh data from API (but don't wait for it)
-      setTimeout(async () => {
-        try {
-          const updated = await getQuizAnswers();
-          if (updated.success && Array.isArray(updated.data)) {
-            const freshAnswers = updated.data.map(item => ({
-              ...item,
-              user_answer: item.user_answer ? [...item.user_answer] : []
-            }));
-            setAnswers(freshAnswers);
-          }
-        } catch (err) {
-          console.warn("Profile request did not complete");
-        }
-      }, 500); // Wait 500ms before trying to sync with API
-      
+      setEditing(false);
     } catch (err) {
       console.warn("Profile request did not complete");
       showNotification("An error occurred while saving. Please try again.", "error");
     } finally {
-      // Always exit edit mode and reset loading, regardless of success/failure
       setLoading(false);
-      setEditing(false);
-      setCurrentAnswers({});
     }
   };
 
@@ -508,8 +478,7 @@ export default function QuizEditor() {
   return (
     <div className="p-6 rounded-xl w-full max-w-full">
       <div className="flex justify-between items-center mb-6 px-4 py-3 rounded-md bg-white border-gray-200 shadow-sm">
-        <h2 className="text-2xl">Your profile
-</h2>
+        <h2 className="text-2xl">Your profile</h2>
         <button
           className={`text-sm font-medium rounded-md px-4 py-2 transition 
     ${
@@ -517,6 +486,7 @@ export default function QuizEditor() {
         ? "text-ht-cyan border border-ht-cyan hover:bg-sky-50"
         : "text-white bg-ht-cyan hover:bg-ht-cyan-light"
     }`}
+          disabled={loading}
           onClick={() => setEditing((prev) => !prev)}
         >
           {editing ? "Cancel" : "Edit"}
@@ -542,7 +512,7 @@ export default function QuizEditor() {
               <p className="text-sm font-medium">{notification.message}</p>
             </div>
             <div className="ml-auto pl-3">
-              <button aria-label="Close profile summary"
+              <button aria-label="Dismiss profile message"
                 onClick={() => setNotification({ show: false, message: '', type: '' })}
                 className="inline-flex text-gray-400 hover:text-gray-600"
               >
@@ -588,7 +558,7 @@ export default function QuizEditor() {
                 : "bg-ht-cyan hover:bg-ht-cyan-light text-white"
             }`}
           >
-            {loading ? "Saving..." : "Save Responses"}
+            {loading ? "Saving..." : "Save profile"}
           </button>
         </div>
       )}

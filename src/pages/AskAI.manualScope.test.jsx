@@ -24,3 +24,21 @@ test('New session clears a prior clarification before sending a fresh question',
  await waitFor(()=>expect(askAIChat).toHaveBeenCalled());
  expect(askAIChat.mock.calls[0][5]?.itemId).toBeFalsy();
 });
+
+test('keyboard submission switches composers and blocks a second pending send', async () => {
+  askAIChat.mockReturnValue(new Promise(() => {}));
+  render(<AskAI />);
+  const field = () => screen.getByPlaceholderText('Ask a property question...');
+  const search = () => screen.getByRole('button', {name:/Search the web/});
+  const before = search().getAttribute('aria-pressed');
+  fireEvent.click(search());
+  field().focus();
+  fireEvent.change(field(), {target:{value:'When should I service it?'}});
+  fireEvent.keyDown(field(), {key:'Enter'});
+  await waitFor(() => expect(askAIChat).toHaveBeenCalledTimes(1));
+  expect(field().readOnly).toBe(true);
+  expect(search().getAttribute('aria-pressed')).not.toBe(before);
+  fireEvent.keyDown(field(), {key:'Enter'});
+  fireEvent.click(screen.getByRole('button', {name:'Send question'}));
+  expect(askAIChat).toHaveBeenCalledTimes(1);
+});
