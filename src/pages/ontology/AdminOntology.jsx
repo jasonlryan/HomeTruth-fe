@@ -1,3 +1,4 @@
+import documentType from "../../documentType.json";
 import { useEffect, useRef, useState } from "react";
 import database from "./database.json";
 import ontology from "./ontology.json";
@@ -6,8 +7,9 @@ import "./ontology.css";
 
 // Keep the exported diagrams isolated. Their only bridge to the app is the
 // discussion guide's request to select a node in one of the two diagrams.
-const diagramTheme = `<style>
-  body, button, input, select, svg text { font-family: "Gill Sans", "Gill Sans MT", Arial, sans-serif; }
+const diagramTheme = `<style>${documentType}
+
+  body, button, input, select, svg text { font-family: Inter, system-ui, sans-serif; }
   body { background: #f7f8fa; color: #1a1a1a; }
   header { background: #0f1620; color: white; border-top: 4px solid #00b4d8; }
   header p { color: #e4edf0; }

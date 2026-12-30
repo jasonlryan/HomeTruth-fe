@@ -1,5 +1,13 @@
 [
   {
+    "entity": "programme", "parent": "partner", "table": "partner_programmes", "via": "partner_id",
+    "columns": ["id", "partner_id"],
+    "scope": "A partner programme member with report:view can read the programme evidence. Export requires separate permission.",
+    "files": ["src/components/SponsorReviewReport.jsx", "src/components/PartnerEvidencePanel.jsx"],
+    "test": "src/components/SponsorReviewReport.test.jsx", "client": "src/api/api.js",
+    "endpoints": [["getPartnerEvidence", "GET /api/partner/programmes/:id/evidence", ["data"]]]
+  },
+  {
     "entity": "budget", "parent": "person", "table": "budget_calculations", "via": "user_id",
     "columns": ["id", "conversation_history", "is_saved", "estimated_monthly_payment_range"],
     "scope": "Only the signed-in owner can reopen a saved calculation.",

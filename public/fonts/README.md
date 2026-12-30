@@ -1,13 +1,3 @@
-# HomeTruth Font Assets
+Cabin Regular 400 for titles and sections, Cabin SemiBold 600 for short subheadings. Inter Regular 400 for text and controls, Inter SemiBold 600 for emphasis, selected states and table headers.
 
-These WOFF2 files provide the HomeTruth brand font for browser rendering:
-
-- `gill-sans-light.woff2` — Gill Sans Light, weight 300
-- `gill-sans-regular.woff2` — Gill Sans Regular, weight 400
-- `gill-sans-bold.woff2` — Gill Sans Bold, weight 700
-
-They were generated from the local macOS Gill Sans collection at
-`/System/Library/Fonts/Supplemental/GillSans.ttc`.
-
-Confirm web embedding rights for production distribution before sharing these
-assets outside the authorised project repositories.
+See src/components/homepage/assets/fonts for self-hosted WOFF2 and licence files.
