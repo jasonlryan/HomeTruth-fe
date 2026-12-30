@@ -1,5 +1,5 @@
 import HTGlyph from "./HTGlyph";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getQuizAnswers,
   updateAllQuizAnswers,
@@ -10,17 +10,18 @@ export default function QuizEditor() {
   const [editing, setEditing] = useState(false);
   const [currentAnswers, setCurrentAnswers] = useState({});
 
-  // Add a loading state to prevent race conditions
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   
   // Add notification state
   const [notification, setNotification] = useState({ show: false, message: '', type: '' });
 
-  // Function to show notifications
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const showNotification = (message, type = 'success') => {
     setNotification({ show: true, message, type });
-    // Auto-hide after 3 seconds
-    setTimeout(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
       setNotification({ show: false, message: '', type: '' });
     }, 3000);
   };
@@ -57,23 +58,23 @@ export default function QuizEditor() {
         const answersRes = await getQuizAnswers();
         if (answersRes.success && Array.isArray(answersRes.data)) {
           setAnswers(answersRes.data);
-          setCurrentAnswers(generatePrefilledAnswers(answersRes.data));
         } else {
-          console.warn("Profile request did not complete");
+          setLoadFailed(true);
         }
       } catch (err) {
-        console.warn("Profile request did not complete");
+        setLoadFailed(true);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchAnswers();
   }, []);
 
-  useEffect(() => {
-    if (editing) {
-      setCurrentAnswers(generatePrefilledAnswers(answers));
-    }
-  }, [editing, answers]);
+  const toggleEditing = () => {
+    if (!editing) setCurrentAnswers(generatePrefilledAnswers(answers));
+    setEditing(!editing);
+  };
 
   const handleAnswerChange = (questionId, value) => {
     setCurrentAnswers((prev) => ({ ...prev, [questionId]: value }));
@@ -82,98 +83,46 @@ export default function QuizEditor() {
   const handleSaveAll = async () => {
     if (loading) return; // Prevent multiple simultaneous saves
     
+    const answerList = answers
+      .map(question => ({ question, value: currentAnswers[question.id] }))
+      .filter(({ value }) => Array.isArray(value) ? value.length > 0 : value != null && value !== "");
+
+    // Omitting an answer from the batch leaves its stored value intact.
+    const submitted = new Set(answerList.map(({ question }) => question.id));
+    if (answers.some(q => !submitted.has(q.id) && q.user_answer?.some(row => row.is_answered))) {
+      showNotification("Please replace your saved answers before saving. They can't be left blank.", "error");
+      return;
+    }
+    if (!answerList.length) {
+      showNotification("Enter at least one answer to save your profile.", "error");
+      return;
+    }
+
     setLoading(true);
-  
-    
-    // Better data formatting for the API
-    const answerList = Object.entries(currentAnswers)
-      .filter(([questionId, value]) => {
-        // Only include answers that have actual values
-        if (Array.isArray(value)) {
-          return value.length > 0;
-        }
-        return value !== null && value !== undefined && value !== "";
-      })
-      .map(([questionId, value]) => {
-        const question = answers.find((a) => a.id === Number(questionId));
-        if (!question) {
-          console.warn("Profile request did not complete");
-          return null;
-        }
-        
-
-        
-        return { 
-          question, 
-          value,
-          questionId: Number(questionId)
-        };
-      })
-      .filter(item => item !== null); // Remove any null items
-
-
     try {
-      const res = await updateAllQuizAnswers(answerList);
-      
+      const { data } = await updateAllQuizAnswers(answerList);
+      const saved = new Map((data.results || [])
+        .filter(result => result.success && result.data)
+        .map(result => [result.question_id, result.data]));
 
-
-      const result = res.data ?? res;
-      if (!result.success || result.results?.some(item => !item.success)) {
+      // A mixed batch can commit some rows. Keep those for Cancel, but leave
+      // the draft intact so the user can retry the remaining answers.
+      setAnswers(answers.map(question => {
+        const rows = saved.get(question.id);
+        if (!rows) return question;
+        const user_answer = (Array.isArray(rows) ? rows : [rows]).map(row => ({
+          is_answered: true,
+          answer: row.answer,
+          option_id: row.option_id,
+          option_text: question.options?.find(option => option.id === row.option_id)?.text,
+        }));
+        return { ...question, user_answer };
+      }));
+      if (!data.success || answerList.some(({ question }) => !saved.has(question.id))) {
         showNotification("Some profile answers could not be saved. Check your answers and try again.", "error");
         return;
       }
-
-      // Show success message to user
       showNotification("Profile saved!", "success");
-      
-      // APPROACH 1: Update local state immediately with saved values
-      const updatedAnswers = answers.map(item => {
-        const savedValue = currentAnswers[item.id];
-        if (savedValue !== undefined) {
-          // Create updated user_answer based on question type
-          let updatedUserAnswer = [];
-          
-          if (item.type === "multiple_choice") {
-            updatedUserAnswer = Array.isArray(savedValue) 
-              ? savedValue.map(optionId => {
-                  const option = item.options?.find(opt => opt.id === optionId);
-                  return {
-                    is_answered: true,
-                    option_id: optionId,
-                    option_text: option?.text || '',
-                    answer: null
-                  };
-                })
-              : [];
-          } else if (item.type === "single_choice") {
-            if (savedValue) {
-              const option = item.options?.find(opt => opt.id === savedValue);
-              updatedUserAnswer = [{
-                is_answered: true,
-                option_id: savedValue,
-                option_text: option?.text || '',
-                answer: null
-              }];
-            }
-          } else if (item.type === "text" || item.type === "rating") {
-            updatedUserAnswer = [{
-              is_answered: true,
-              option_id: null,
-              option_text: null,
-              answer: savedValue
-            }];
-          }
-          
-          return {
-            ...item,
-            user_answer: updatedUserAnswer
-          };
-        }
-        return item;
-      });
-      
-      setAnswers(updatedAnswers);
-      
       setEditing(false);
     } catch (err) {
       console.warn("Profile request did not complete");
@@ -486,14 +435,14 @@ export default function QuizEditor() {
         ? "text-ht-cyan border border-ht-cyan hover:bg-sky-50"
         : "text-white bg-ht-cyan hover:bg-ht-cyan-light"
     }`}
-          disabled={loading}
-          onClick={() => setEditing((prev) => !prev)}
+          disabled={loading || loadFailed || !answers.length}
+          onClick={toggleEditing}
         >
           {editing ? "Cancel" : "Edit"}
         </button>
       </div>
 
-      {/* Notification */}
+      {loadFailed && <p role="alert">Unable to load your profile. Please refresh and try again.</p>}
       {notification.show && (
         <div className={`mb-4 p-4 rounded-lg border-l-4 ${
           notification.type === 'success' 
@@ -523,8 +472,8 @@ export default function QuizEditor() {
         </div>
       )}
 
-      <div className="space-y-6">
-        {answers.map((item, index) => (
+      <fieldset disabled={loading} className="space-y-6">
+        {answers.map((item) => (
           <div
             key={item.id}
             className="bg-white shadow-md rounded-xl p-6 border border-gray-100"
@@ -532,9 +481,6 @@ export default function QuizEditor() {
             <p className="text-base font-semibold text-gray-900 mb-2 ">
               {item.question_text}
             </p>
-            {!editing && (!item.user_answer || item.user_answer.length === 0 || !item.user_answer.some(ua => ua.is_answered)) && (
-              <p className="text-sm text-gray-500 mb-4">Choose one.</p>
-            )}
             <div className="mt-2 text-sm text-gray-700 max-w-xl">
               {editing ? (
                 <>
@@ -546,7 +492,7 @@ export default function QuizEditor() {
             </div>
           </div>
         ))}
-      </div>
+      </fieldset>
       {editing && (
         <div className="mt-6 text-right">
           <button
