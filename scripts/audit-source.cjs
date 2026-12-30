@@ -4,7 +4,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
-function audit(files) {
+function audit(files, onDuplicate) {
   const windows = new Map();
   const mentions = new Map();
   const candidates = [];
@@ -31,7 +31,10 @@ function audit(files) {
       const block = lines.slice(i, i + 9).map(row => row.text).join("\n");
       if (block.length < 160) continue;
       const location = file + ":" + lines[i].line;
-      if (windows.has(block)) duplicates.push([windows.get(block), location]);
+      if (windows.has(block)) {
+        duplicates.push([windows.get(block), location]);
+        onDuplicate?.(block, [windows.get(block), location]);
+      }
       else windows.set(block, location);
     }
   }

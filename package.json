@@ -26,7 +26,9 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "lint": "eslint 'src/**/*.{js,jsx}'"
+    "lint": "eslint 'src/**/*.{js,jsx}'",
+    "audit:source": "node scripts/review/index.cjs",
+    "review": "npm run audit:source && npm --prefix ../backend run check:ontology && node --test scripts/tests/*.test.cjs"
   },
   "eslintConfig": {
     "extends": [

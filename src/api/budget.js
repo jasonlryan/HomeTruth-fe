@@ -44,8 +44,7 @@ export const markBudgetCalculationAsSaved = async (budgetCalculationId, name) =>
 
 export const getSavedCalculationCount = async () => {
   try {
-    const res = await api.get("/api/budget-calculation/allSaved");
-    const saved = res.data;
+    const saved = await getSavedBudgets();
 
     if (Array.isArray(saved)) {
       return saved.length;
