@@ -1,0 +1,68 @@
+[
+  {
+    "entity": "budget", "parent": "person", "table": "budget_calculations", "via": "user_id",
+    "columns": ["id", "conversation_history", "is_saved", "estimated_monthly_payment_range"],
+    "scope": "Only the signed-in owner can reopen a saved calculation.",
+    "files": ["src/pages/budget/BudgetChat.jsx", "src/pages/budget/BudgetChatViewer.jsx"],
+    "test": "src/pages/SavedItemQuota.test.jsx", "client": "src/api/budget.js",
+    "endpoints": [
+      ["startAIBudgetChat", "POST /api/budget-calculation/start-ai-chat", ["data.budgetCalculationId", "data.reply"]],
+      ["getBudgetConversationStatus", "GET /api/budget-calculation/status/:id", ["data.budgetCalculation", "data.chatHistory", "data.completionPercentage", "data.fieldsWithAnswers"]],
+      ["getSavedBudgets", "GET /api/budget-calculation/allSaved", ["data"]]
+    ]
+  },
+  {
+    "entity": "chat", "parent": "person", "table": "chat_histories", "via": "user_id",
+    "columns": ["conversation_id", "is_saved"],
+    "scope": "The authenticated owner controls their conversation.",
+    "files": ["src/pages/AskAI.jsx"], "test": "src/api/compatibility.test.js", "client": "src/api/api.js",
+    "endpoints": [["saveAIChatConversation", "PUT /api/ai_chat/toggle-saved", ["data.is_saved", "data.conversation_id"]]]
+  },
+  {
+    "entity": "chat", "parent": "document", "table": "user_document_chat_histories", "via": "document_id",
+    "columns": ["user_id", "conversation_id", "assistant_reply"],
+    "scope": "Only the owner of the private document can read its conversation.",
+    "files": ["src/pages/Documents.jsx", "src/components/DocumentWorkspace.jsx"], "test": "src/api/compatibility.test.js", "client": "src/api/api.js",
+    "endpoints": [["getDocumentChats", "GET /api/user-documents/:id/chats", ["data.chats", "data.pagination"]],
+      ["getDocumentChatHistory", "GET /api/user-documents/:id/chat-history", ["data.chat_history", "data.pagination"]]]
+  },
+  {
+    "entity": "link", "parent": "property", "table": "property_documents", "via": "property_id",
+    "columns": ["user_document_id", "linked_by_user_id"],
+    "scope": "Only authorised home records can supply links. Demo history is a labelled fixture.",
+    "files": ["src/utils/demoHomeHistory.js"], "test": "src/utils/demoHomeHistory.test.js", "client": "src/api/api.js",
+    "endpoints": [["getPropertyRecords", "GET /api/property-records", ["data"]]]
+  },
+  {
+    "entity": "profileanswer", "parent": "person", "table": "quiz_answers", "via": "user_id",
+    "columns": ["question_id", "option_id", "answer"],
+    "scope": "The signed-in person controls their own answers. No Partner access.",
+    "files": ["src/components/QuizSummary.jsx", "src/pages/QuizPage.jsx"], "test": "src/components/QuizSummary.test.jsx", "client": "src/api/api.js",
+    "endpoints": [
+      ["getQuizAnswers", "GET /api/quiz/withAnswer", ["data"]],
+      ["updateAllQuizAnswers", "PUT /api/quiz-answers/update-All", ["results"]]
+    ]
+  },
+  {
+    "entity": "notifications", "parent": "person", "table": "notification_Settings", "via": "user_id",
+    "columns": ["propertyAlerts", "documentAnalysisComplete", "tipsAndProductUpdates"],
+    "scope": "A person controls their own notifications independently of consent.",
+    "files": ["src/pages/settings/NotificationSettings.jsx"], "test": "src/pages/settings/useSettingsForm.test.js", "client": "src/api/api.js",
+    "endpoints": [["getNotificationSettings", "GET /api/notification-settings", ["data"]]]
+  },
+  {
+    "entity": "profile", "parent": "person", "table": "privacy_settings", "via": "user_id",
+    "columns": ["documentRetentionPeriod", "disableDocumentRetention"],
+    "scope": "Authenticated account settings only.",
+    "files": ["src/pages/settings/DataPrivacySettings.jsx"], "test": "src/pages/settings/useSettingsForm.test.js", "client": "src/api/api.js",
+    "endpoints": [["getPrivacySettings", "GET /api/privacy-settings", ["data"]]]
+  },
+  {
+    "entity": "savednote", "parent": "chat", "table": "saved_notes", "via": "chat_history_id",
+    "columns": ["user_id", "title"],
+    "scope": "The signed-in owner's saved notes and budgets share the same limit.",
+    "files": ["src/pages/SavedNotes.jsx", "src/hooks/useSavedItemQuota.js"],
+    "test": "src/pages/SavedItemQuota.test.jsx", "client": "src/api/savedItems.js",
+    "endpoints": [["getAllSavedItems", "GET /api/saved-notes/all-saved-items", ["data.items", "data.pagination.totalSavedItems", "data.pagination.savedItemLimit"]]]
+  }
+]

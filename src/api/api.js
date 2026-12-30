@@ -192,13 +192,8 @@ export const saveAIChatConversation = async (conversationId, isSaved = true) => 
 };
 
 
-export const saveConversation = async (conversationId) => {
-  const res = await api.put("/api/ai_chat/conversation/save", {
-    conversation_id: conversationId,
-    is_saved: true,
-  });
-  return res.data;
-};
+export const saveConversation = (conversationId) =>
+  saveAIChatConversation(conversationId, true);
 
 export const deleteAIChatConversation = async (conversationId) => {
   const res = await api.delete(`/api/ai_chat/conversation/${conversationId}`);
@@ -424,7 +419,7 @@ export const askDocumentAI = async (documentId, question, signal) => {
 
 // New function to get document chat history
 export const getDocumentChatHistory = async (documentId) => {
-  const res = await api.get(`/api/user-documents/${documentId}/chat/history`);
+  const res = await api.get(`/api/user-documents/${documentId}/chat-history`);
   return res.data;
 };
 

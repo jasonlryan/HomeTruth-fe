@@ -7,13 +7,8 @@
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",
-    "@testing-library/user-event": "^13.5.0",
-    "aos": "^2.3.4",
     "axios": "^1.10.0",
-    "date-fns": "^4.1.0",
     "jsqr": "^1.4.0",
-    "lucide-react": "^0.515.0",
-    "pdfjs-dist": "^5.4.149",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-markdown": "^9.1.0",
@@ -31,7 +26,10 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "lint": "eslint 'src/**/*.{js,jsx}'"
+    "lint": "eslint 'src/**/*.{js,jsx}'",
+    "audit:source": "node scripts/review/index.cjs",
+    "review": "npm run audit:source && npm --prefix ../backend run check:ontology && node --test scripts/tests/*.test.cjs",
+    "prelint": "node scripts/review/ontology.cjs"
   },
   "eslintConfig": {
     "extends": [
@@ -52,6 +50,7 @@
     ]
   },
   "devDependencies": {
+    "@babel/parser": "7.27.5",
     "env-cmd": "^11.0.0",
     "tailwindcss": "^3.4.17"
   },
