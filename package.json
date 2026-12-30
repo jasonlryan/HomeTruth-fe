@@ -28,7 +28,8 @@
     "eject": "react-scripts eject",
     "lint": "eslint 'src/**/*.{js,jsx}'",
     "audit:source": "node scripts/review/index.cjs",
-    "review": "npm run audit:source && npm --prefix ../backend run check:ontology && node --test scripts/tests/*.test.cjs"
+    "review": "npm run audit:source && npm --prefix ../backend run check:ontology && node --test scripts/tests/*.test.cjs",
+    "prelint": "node scripts/review/ontology.cjs"
   },
   "eslintConfig": {
     "extends": [

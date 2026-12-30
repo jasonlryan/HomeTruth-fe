@@ -10,6 +10,8 @@ node scripts/audit-source.cjs . --details
 node scripts/audit-source.cjs ../backend --details
 ```
 
+The usual `npm run lint` also runs the frontend grounding check against origin/main. Fetch that ref first. It verifies that every implemented concept is connected and every domain table has an ontology mapping. SequelizeMeta is migration bookkeeping. The action type vocabulary is code attached to actions, never a data source. A JSON path requires its real storage column. For changes to the diagram viewer, verify its source mappings and interactive selection in the ontology tests.
+
 The optional arguments to audit:source are the backend path and the frontend and backend base refs, in that order. Run the paired review before marking either PR ready. It runs the static checks, reads schema metadata from the migrated database and runs script tests. Also run the full application suites, production build and journey tests specified by the ticket. The local check does not change GitHub branch protection.
 
 ## Adding a feature

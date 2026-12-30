@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { inspect, newCopies } = require('../review/source.cjs');
 const { endpoints, requests, mismatches } = require('../review/routes.cjs');
-const { modelErrors, check, envelopeErrors } = require('../review/grounding.cjs');
+const { modelErrors, envelopeErrors } = require('../review/grounding.cjs');
 
 const app = files => inspect(new Map(Object.entries(files)), ['tool','testing'], ['index.js','cli.cjs','a.test.js']);
 test('advisories distinguish a shadowed member, orphan and unused dependency from real roots', () => {
@@ -62,7 +62,7 @@ test('new UI, proposed entities, disconnected relationships and absent fields bl
   assert.match(modelErrors({...concepts,edges:[]},atlas,contract).join(), /relationship/);
   concepts.nodes[0].planned = true;
   assert.match(modelErrors(concepts,atlas,contract).join(), /unimplemented/);
-  assert.match(check({contracts:[], changed:['src/new.jsx']}).join(), /grounded contract/);
+  assert.match(require('../review/ontology.cjs').localErrors(['src/new.jsx']).join(), /grounded contract/);
 });
 
 test('extension manifest, popup assets, calculator aliases and saved viewer remain reachable', () => {
@@ -83,4 +83,24 @@ test('extension manifest, popup assets, calculator aliases and saved viewer rema
   const app = fs.readFileSync(path.join(root,'src/App.js'),'utf8');
   for (const alias of ['/budget','/budget-chat','/budget-calculator']) assert.ok(app.includes('path="'+alias+'" element={<BudgetChat />}'));
   assert.ok(app.includes('path="/budget/view/:id" element={<BudgetChatViewer />}'));
+});
+
+test('lint rejects untracked and committed UI without a mapping and catches unmapped schema additions', t => {
+  const { changedUI, localErrors, coverage } = require('../review/ontology.cjs');
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'grounding-'));
+  t.after(() => fs.rmSync(dir, { recursive:true, force:true }));
+  const git = (...args) => require('node:child_process').execFileSync('git',
+    ['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false', ...args], { cwd:dir });
+  git('init','-q','-b','main');
+  git('commit','-qm','empty','--allow-empty');
+  git('switch','-qc','change');
+  fs.mkdirSync(path.join(dir,'src'));
+  fs.writeFileSync(path.join(dir,'src/New.jsx'), 'export default () => <p/>;');
+  assert.match(localErrors(changedUI(dir,'main')).join(), /New.jsx/);
+  git('add','src/New.jsx');
+  git('commit','-qm','add view');
+  assert.match(localErrors(changedUI(dir,'main')).join(), /New.jsx/);
+  assert.match(coverage({nodes:[],edges:[]},{nodes:[{id:'unmapped'}]}).join(),/no ontology owner/);
+  assert.deepEqual(localErrors([]),[]);
 });

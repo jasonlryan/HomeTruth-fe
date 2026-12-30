@@ -44,16 +44,13 @@ function modelErrors(concepts, atlas, rule) {
   return errors;
 }
 
-function check({ concepts, atlas, contracts, ui, api, routes, changed }) {
+function check({ contracts, ui, api, routes }) {
   const errors = [];
-  const covered = new Set();
   for (const rule of contracts) {
     const fail = message => errors.push(rule.entity + '/' + rule.table + ': ' + message);
-    modelErrors(concepts,atlas,rule).forEach(fail);
     if (!rule.scope?.trim() || !rule.files?.length || !rule.endpoints?.length) fail('scope, UI and service evidence required');
     for (const file of rule.files || []) {
       if (!ui.files.has(file)) fail('missing UI ' + file);
-      covered.add(file);
     }
     if (!ui.files.has(rule.test) || !/\.(test|spec)\./.test(rule.test)) fail('missing regression ' + rule.test);
     for (const [helper, route, response] of rule.endpoints || []) {
@@ -71,11 +68,7 @@ function check({ concepts, atlas, contracts, ui, api, routes, changed }) {
         matched = true;
       });
       if (!matched) fail('missing client binding ' + helper + ' for ' + route);
-      covered.add(rule.client);
     }
-  }
-  for (const file of changed) {
-    if (!covered.has(file)) errors.push(file + ': changed UI needs a grounded contract');
   }
   return errors;
 }

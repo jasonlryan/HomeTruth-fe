@@ -65,7 +65,7 @@ export default function AdminOntology() {
   return (
     <section className="ht-ui ht-admin-ontology">
       <h1>HomeTruth ontology</h1>
-      <p>30 December 2026 · 62 concepts · 81 tables · 183 foreign keys. Budget calculations and saved notes share a personal allowance. KAN-65 connects eight sources to the existing recommendation, decision and action records. The Discussion guide shows what has been tested. Item service
+      <p>30 December 2026 · 69 concepts · 81 tables · 183 foreign keys. Budget calculations and saved notes share a personal allowance. KAN-65 connects eight sources to the existing recommendation, decision and action records. The Discussion guide shows what has been tested. Item service
         history is enabled in JSON, contractor replies are simulated, and dashed concepts are proposed.</p>
       <a href="https://github.com/jasonlryan/hometruth/blob/main/docs/product/home-maintenance-and-works.md" target="_blank" rel="noopener noreferrer">Maintenance and works contract</a>
       <nav aria-label="Ontology views">

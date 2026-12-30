@@ -59,17 +59,9 @@ const calls = requests(ui.trees);
 console.log('Static Express endpoints', routes.size, 'client calls', calls.length);
 for (const message of mismatches(routes, calls)) console.log('advisory', message);
 
-const diagram = require('../../src/pages/ontology/diagram.cjs');
-const concepts = diagram(require('../../src/pages/ontology/ontology.json'));
-const atlas = diagram(require('../../src/pages/ontology/database.json'));
-const branchBase = git(frontend,'merge-base',base,'HEAD').trim();
-const changed = [
-  ...git(frontend,'diff','--name-only','--diff-filter=ACMRT','-z',branchBase).split('\0'),
-  ...git(frontend,'ls-files','--others','--exclude-standard','-z').split('\0'),
-].filter(file => /^(src|public)\//.test(file) && code.test(file) && !/\.(test|spec)\./.test(file)
-  && !['src/pages/ontology/diagram.cjs','src/pages/ontology/AdminOntology.jsx'].includes(file));
-const contracts = require('./contracts.json');
-const errors = require('./grounding.cjs').check({ concepts, atlas, contracts, ui, api, routes, changed });
+const { changedUI, localErrors, contracts } = require('./ontology.cjs');
+const errors = localErrors(changedUI(frontend,base));
+errors.push(...require('./grounding.cjs').check({ contracts, ui, api, routes }));
 // A new API call in an already mapped shared client also needs its own binding.
 const priorCalls = requests(inspect(ui.before, [], []).trees);
 const bindings = new Set(contracts.flatMap(rule => rule.endpoints.map(([, route]) => rule.client + ' ' + route)));
