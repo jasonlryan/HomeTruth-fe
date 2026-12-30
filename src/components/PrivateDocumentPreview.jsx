@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { getDocumentPreviewFile } from "../api/api";
 import HTGlyph from "./HTGlyph";
 
-async function decodePreview(response) {
+async function decodePreview(response, id) {
   const type = response?.type || "";
   if (type.includes("json") || response?.success !== undefined) {
     const payload = type.includes("json") ? JSON.parse(await response.text()) : response;
     if (!payload.success || !payload.data) throw new Error("Preview unavailable");
     const data = payload.data;
+    if (data.id != null && String(data.id) !== String(id)) throw new Error("Unexpected document");
     if (data.preview_image) return { url: data.preview_image, type: "image/png" };
     return {
       type: "text",
@@ -26,7 +27,7 @@ export default function PrivateDocumentPreview({ doc, pdfPage = 1 }) {
     let objectUrl;
     const id = doc.id;
     getDocumentPreviewFile(id, controller.signal)
-      .then(decodePreview)
+      .then(response => decodePreview(response, id))
       .then(value => {
         if (controller.signal.aborted) return;
         if (value.file) {

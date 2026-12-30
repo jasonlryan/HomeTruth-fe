@@ -24,6 +24,7 @@ export default function KnowledgeBaseAdmin() {
   const [source, setSource] = useState("");
   const [tags, setTags] = useState([]);
   const [customTag, setCustomTag] = useState("");
+  const downloadRequest = useRef(null);
   const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -41,6 +42,10 @@ export default function KnowledgeBaseAdmin() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [docToDelete, setDocToDelete] = useState(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    return () => downloadRequest.current?.abort();
+  }, [showDocumentLibrary, showAddForm, submittedSearch, currentPage, user?.id]);
 
   // Check if user is admin
   useEffect(() => {
@@ -336,13 +341,18 @@ export default function KnowledgeBaseAdmin() {
   };
 
   const handleDownloadDocument = async (doc) => {
+    downloadRequest.current?.abort();
+    const controller = new AbortController();
+    downloadRequest.current = controller;
     setSubmitError("");
     setSubmitSuccess("");
     try {
-      const response = await downloadKnowledgeBaseDocument(doc.id);
+      const response = await downloadKnowledgeBaseDocument(doc.id, controller.signal);
+      if (controller.signal.aborted) return;
       downloadKnowledgeText(response.data, doc.title);
       setSubmitSuccess("Document text downloaded.");
     } catch {
+      if (controller.signal.aborted) return;
       setSubmitError("Document text could not be downloaded. Refresh the library and try again.");
     }
   };
@@ -356,6 +366,9 @@ export default function KnowledgeBaseAdmin() {
     if (!docToDelete) return;
 
     const docId = docToDelete.id || docToDelete.document_id || docToDelete.document_hash;
+    downloadRequest.current?.abort();
+    setSubmitSuccess("");
+    setSubmitError("");
     setDeletingDocId(docId);
     setShowDeleteModal(false);
     

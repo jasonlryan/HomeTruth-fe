@@ -42,9 +42,9 @@ export const getKnowledgeBaseDocumentPreview = async (documentId) => {
   return res.data;
 };
 
-export const downloadKnowledgeBaseDocument = async (documentId) => {
+export const downloadKnowledgeBaseDocument = async (documentId, signal) => {
   const res = await api.get(`/api/documents/documents/${documentId}/download`, {
-    responseType: 'blob',
+    responseType: 'blob', signal,
   });
   return res;
 };

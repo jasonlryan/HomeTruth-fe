@@ -130,7 +130,7 @@ test("only available text can be downloaded and HTTP failures never produce a fa
     expect(await screen.findByRole("button", { name: "Text unavailable" })).toBeDisabled();
     click("Download text");
     await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:report"));
-    expect(download).toHaveBeenCalledWith(1);
+    expect(download).toHaveBeenCalledWith(1, expect.any(AbortSignal));
     expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
     expect(save.mock.instances[0].download).toBe("Report-2026.txt");
     click("Download text");
@@ -192,4 +192,18 @@ test("one manual submission cannot clear a new draft after closing and reopening
   } finally {
     jest.useRealTimers();
   }
+});
+
+test("leaving the library aborts the download even if the old request resolves", async () => {
+  list.mockResolvedValue({ data: { documents: [{ id: 3, title: "Report", text_available: true }], total_count: 1 } });
+  let finish;
+  download.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  URL.createObjectURL = jest.fn();
+  open();
+  await screen.findByText("Report");
+  click("Download text");
+  click("Add Knowledge");
+  expect(download.mock.calls[0][1].aborted).toBe(true);
+  await act(async () => finish({ data: new Blob(["late"], { type: "text/plain" }) }));
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
 });

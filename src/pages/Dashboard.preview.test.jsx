@@ -3,14 +3,17 @@ import { MemoryRouter } from "react-router-dom";
 import Dashboard from "./Dashboard";
 import * as api from "../api/api";
 
-jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: null }) }));
+jest.mock("../context/AuthContext", () => {
+  const user = { id: 7 };
+  return { useAuth: () => ({ user }) };
+});
 jest.mock("react-markdown", () => () => null);
 jest.mock("remark-gfm", () => ({}));
 jest.mock("../components/PropertyCard", () => () => null);
 jest.mock("../components/PropertyDetailModal", () => () => null);
 jest.mock("../api/api", () => ({
   getUserDocuments: jest.fn(), getAllSavedItems: jest.fn(),
-  getDocumentPreview: jest.fn(), getDocumentPreviewFile: jest.fn(),
+  getDocumentPreviewFile: jest.fn(),
 }));
 
 function openDashboard() {
@@ -21,7 +24,6 @@ function openDashboard() {
 
 test("Dashboard reads private JSON inside the response envelope", async () => {
   const response = { success: true, data: { preview_content: "Survey text" } };
-  api.getDocumentPreview.mockResolvedValue(response);
   api.getDocumentPreviewFile.mockResolvedValue(response);
   openDashboard();
   fireEvent.click((await screen.findAllByTitle("Preview document"))[0]);
@@ -43,4 +45,12 @@ test("closing aborts a stale request and a late result cannot replace the next d
   finish({ success: true, data: { preview_content: "Stale content" } });
   expect(await screen.findByAltText("Receipt")).toBeVisible();
   expect(screen.queryByText("Stale content")).toBeNull();
+});
+
+test("does not display another document's preview under the selected name", async () => {
+  api.getDocumentPreviewFile.mockResolvedValue({ success: true, data: { id: 2, preview_content: "Wrong receipt" } });
+  openDashboard();
+  fireEvent.click((await screen.findAllByTitle("Preview document"))[0]);
+  expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
+  expect(screen.queryByText("Wrong receipt")).toBeNull();
 });
