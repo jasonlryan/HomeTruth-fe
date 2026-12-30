@@ -13,7 +13,7 @@ const userRoutes = [
   { label: "Documents", path: "/documents" },
   { label: "Property Profile", path: "/property-profile" },
   { label: "Ask HomeTruth", path: "/ask-ai" },
-  { label: "Quiz", path: "/quiz" },
+  { label: "Profile questions", path: "/quiz" },
   { label: "Account", path: "/settings/account" },
   { label: "Preferences", path: "/settings/preferences" },
   { label: "Notifications", path: "/settings/notifications" },

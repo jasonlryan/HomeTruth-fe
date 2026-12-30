@@ -3,8 +3,7 @@ import "../components/workspace.css";
 import { getNoteExcerpt } from '../utils/noteExcerpt';
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import AnswerMarkdown from "../components/AnswerMarkdown";
 import PageTitle from "../components/PageTitle";
 import {
   getAllSavedItems,
@@ -16,57 +15,6 @@ import {
 
 const isBudgetItem = (item) =>
   item?.type === "budget_calculation" || item?.type === "budget";
-
-const markdownComponents = {
-  a: ({ node, ...props }) => (
-    <a
-      {...props}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-ht-cyan underline break-words"
-    >
-      {props.children || props.href}
-    </a>
-  ),
-  h1: ({ node, ...props }) => (
-    <p
-      className="inline text-xl font-semibold mb-2 mt-1 leading-snug text-left break-words"
-      {...props}
-    >
-      {props.children}
-    </p>
-  ),
-  h2: ({ node, ...props }) => (
-    <p
-      className="inline text-lg font-semibold mb-2 mt-1 leading-snug text-left break-words"
-      {...props}
-    >
-      {props.children}
-    </p>
-  ),
-  h3: ({ node, ...props }) => (
-    <h3
-      className="inline text-base font-semibold mb-2 mt-1 leading-snug text-left break-words"
-      {...props}
-    >
-      {props.children}
-    </h3>
-  ),
-  p: ({ node, ...props }) => (
-    <p className="mb-2 last:mb-0 text-left break-words" {...props} />
-  ),
-  li: ({ node, ...props }) => (
-    <li className="mb-1 text-left break-words" {...props} />
-  ),
-  code: ({ inline, className, children, ...props }) => (
-    <code
-      className={`${inline ? "px-1 py-0.5 rounded bg-gray-200" : ""} break-words`}
-      {...props}
-    >
-      {children}
-    </code>
-  ),
-};
 
 const getNormalizedSavedItems = (response) => {
   if (Array.isArray(response?.data?.items)) return response.data.items;
@@ -364,12 +312,9 @@ export default function SavedNotes() {
                   </div>
                 )
               ) : (
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={markdownComponents}
-                >
+                <AnswerMarkdown>
                   {getItemTextContent(selectedNote) || ""}
-                </ReactMarkdown>
+                </AnswerMarkdown>
               )}
             </div>
             <p className="text-sm text-gray-400 flex-shrink-0">{getItemDate(selectedNote)}</p>

@@ -215,25 +215,25 @@ export default function PreferenceSettings() {
           </div>
         </Section>
 
-        {/* Questionnaire Section */}
+        {/* Your profile Section */}
         <Section
-          title="Questionnaire"
+          title="Your profile"
           icon={
             <HTGlyph name="checklist" size={20} className="text-ht-cyan " />
           }
         >
           <div className="flex items-center justify-between">
             <div>
-              <h4 className="font-semibold text-gray-900 mb-1">Edit my answers?</h4>
+              <h4 className="font-semibold text-gray-900 mb-1">Tell us about yourself</h4>
               <p className="text-sm text-gray-600">
-                Update the information you provided during signup
+                Share your priorities and preferences to help HomeTruth tailor its answers.
               </p>
             </div>
             <button
               onClick={() => navigate("/quiz")}
               className="bg-ht-cyan text-white px-4 py-2 rounded-lg hover:bg-ht-cyan-light transition"
             >
-              Update answers
+              Review profile
             </button>
           </div>
         </Section>

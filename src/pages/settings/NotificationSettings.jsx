@@ -1,6 +1,6 @@
 import HTGlyph from "../../components/HTGlyph";
 import "../../components/workspace.css";
-import { useState, useEffect } from "react";
+import useSettingsForm from "./useSettingsForm";
 import PageTitle from "../../components/PageTitle";
 import {
   getNotificationSettings,
@@ -34,45 +34,16 @@ const mapFrontendToBackend = (settings) => ({
   tipsAndProductUpdates: settings.productTips,
 });
 
+const adapter = {
+  defaults: defaultSettings,
+  load: async () => mapBackendToFrontend(await getNotificationSettings()),
+  loadError: "Failed to load settings.",
+  save: settings => updateNotificationSettings(mapFrontendToBackend(settings)),
+};
+
 export default function NotificationSettings() {
-  const [settings, setSettings] = useState(defaultSettings);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-  const [saveStatus, setSaveStatus] = useState(null); // "success" | "error" | null
-
-  useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const data = await getNotificationSettings();
-        setSettings(mapBackendToFrontend(data));
-      } catch (err) {
-        console.error("Failed to load notification settings:", err);
-        setError("Failed to load settings.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadSettings();
-  }, []);
-
-  const toggle = (key) =>
-    setSettings((prev) => ({ ...prev, [key]: !prev[key] }));
-
-  const saveSettings = async () => {
-    setSaving(true);
-    try {
-      const payload = mapFrontendToBackend(settings);
-      await updateNotificationSettings(payload);
-      setSaveStatus("success");
-    } catch (err) {
-      console.error("Failed to save notification settings:", err);
-      setSaveStatus("error");
-    } finally {
-      setSaving(false);
-      setTimeout(() => setSaveStatus(null), 3000);
-    }
-  };
+  const { settings, loading, saving, error, saveStatus, toggle, saveSettings } =
+    useSettingsForm(adapter);
 
   if (loading) return <div className="p-4">Loading settings...</div>;
   if (error) return <div className="p-4 text-red-500">{error}</div>;

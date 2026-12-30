@@ -72,45 +72,29 @@ export const getQuizAnswers = async () => {
   return res.data;
 };
 
-export const updateAllQuizAnswers = async (answers) => {
-  const payload = {
-    answers: answers.map(({ question, value }) => {
-      const entry = { question_id: question.id };
-
-      if (question.type === "multiple_choice" || question.type === "single_choice") {
-        entry.option_id = value;
-      } else if (question.type === "text" || question.type === "rating") {
-        entry.answer = value;
-      }
-
-      return entry;
-    }),
-  };
-
-  return await api.put("/api/quiz-answers/update-All", payload);
-};
-
-
-export const submitQuizAnswer = async (question, answer) => {
-  const payload = { question_id: question.id };
-
+function encodeProfileAnswer(question, value, { batch = false } = {}) {
+  const question_id = question.id;
   switch (question.type) {
     case "single_choice":
-      payload.option_id = answer;
-      break;
     case "multiple_choice":
-      payload.option_id = answer;
-      break;
+      return { question_id, option_id: value };
     case "text":
     case "rating":
-      payload.answer = answer;
-      break;
+      return { question_id, answer: value };
     default:
+      // Batch callers receive the server's per-item validation result.
+      if (batch) return { question_id };
       throw new Error(`Unsupported question type: ${question.type}`);
   }
+}
 
-  return await api.post("/api/quiz-answers/", payload);
-};
+export const updateAllQuizAnswers = async (answers) =>
+  api.put("/api/quiz-answers/update-All", {
+    answers: answers.map(({ question, value }) => encodeProfileAnswer(question, value, { batch: true })),
+  });
+
+export const submitQuizAnswer = async (question, answer) =>
+  api.post("/api/quiz-answers/", encodeProfileAnswer(question, answer));
 
 // --- AI-Chat APIs ---
 export const askAIChat = async (

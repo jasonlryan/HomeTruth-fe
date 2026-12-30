@@ -116,11 +116,11 @@ function UserDetailDrawer({ userId, onClose }) {
                 </section>
               )}
 
-              {/* Quiz Answers */}
+              {/* Profile answers */}
               {user.quiz_answers && user.quiz_answers.length > 0 && (
                 <section>
                   <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                    <HTGlyph name="document" size={16} /> Quiz Answers ({user.quiz_answers.length})
+                    <HTGlyph name="document" size={16} /> Profile answers ({user.quiz_answers.length})
                   </h3>
                   <div className="space-y-2">
                     {user.quiz_answers.map((qa, idx) => (

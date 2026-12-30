@@ -31,6 +31,84 @@ import {
   isLimitErrorMessage,
 } from "../utils/saveGating";
 
+function QuestionComposer({
+  initial, propertyContext, handleNewSession, inputRef, input, setInput,
+  handleSubmit, questionLimitReached, isAnswering, toggleSearchWeb, searchWeb,
+}) {
+  return (
+    <div className={`${initial ? "rounded-2xl" : "rounded-3xl"} border border-gray-200 bg-white p-3 flex flex-col gap-3 shadow-sm`}>
+      <PropertyContextNotice
+        context={propertyContext}
+        onClear={() => handleNewSession({ preserveInput: true })}
+      />
+      <div className="relative w-full">
+        <input
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSubmit();
+          }}
+          placeholder="Ask a property question..."
+          disabled={questionLimitReached}
+          readOnly={isAnswering}
+          className={`w-full text-base bg-white h-14 pl-4 pr-12 focus:outline-none disabled:cursor-not-allowed ${initial ? "" : "rounded-full border border-gray-300"}`}
+        />
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleSubmit();
+          }}
+          aria-label="Send question"
+          disabled={questionLimitReached}
+          aria-disabled={questionLimitReached || isAnswering}
+          className={`absolute top-1/2 ${initial ? "right-3" : "right-4"} -translate-y-1/2 h-8 w-8 rounded-full text-white flex items-center justify-center transition
+            ${questionLimitReached || isAnswering
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-ht-cyan"
+            }`}
+        >
+          <HTGlyph name="send" size={16} />
+        </button>
+      </div>
+
+      <div className="border-t border-gray-200" />
+
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          aria-pressed={searchWeb}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleSearchWeb();
+          }}
+          className={`relative flex items-center justify-between text-sm px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer select-none border-2 min-w-[140px] ${searchWeb
+            ? initial ? "bg-ht-cyan border-ht-cyan text-white hover:bg-ht-cyan-light hover:border-ht-cyan-light shadow-md"
+                : "bg-ht-purple border-ht-purple text-white hover:bg-ht-purple-light hover:border-ht-purple-light shadow-md"
+            : "bg-white border-gray-300 text-gray-700 hover:border-gray-400 hover:bg-gray-50"
+            }`}
+          style={{ WebkitTapHighlightColor: 'transparent' }}
+        >
+          <div className="flex items-center gap-2">
+            <HTGlyph name="globe" size={16} />
+            <span className="font-medium">Search the web</span>
+          </div>
+          <div className={`flex items-center gap-1 ml-2 px-2 py-0.5 rounded-full text-xs font-bold transition-all ${searchWeb
+            ? "bg-white/30 text-white"
+            : "bg-gray-200 text-gray-600"
+            }`}>
+            {searchWeb ? "ON" : "OFF"}
+          </div>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PropertyContextNotice({ context, onClear }) {
   if (!context) return null;
 
@@ -973,6 +1051,11 @@ function AskConversation() {
       : "New Chat Session";
   }, [currentSessionId, currentSession, firstQuestion]);
 
+  const composerProps = {
+    propertyContext, handleNewSession, inputRef, input, setInput,
+    handleSubmit, questionLimitReached, isAnswering, toggleSearchWeb, searchWeb,
+  };
+
   return (
     <div className="chat-system-font flex h-full">
       {/* Sidebar */}
@@ -1194,73 +1277,7 @@ function AskConversation() {
                     )}
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-3 flex flex-col gap-3 shadow-sm">
-                  <PropertyContextNotice
-                    context={propertyContext}
-                    onClear={() => handleNewSession({ preserveInput: true })}
-                  />
-                  <div className="relative w-full">
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          handleSubmit(); // or whatever function you're using
-                        }
-                      }}
-                      placeholder="Ask a property question..."
-                      disabled={questionLimitReached}
-                      className="w-full text-base bg-white h-14 pl-4 pr-12 focus:outline-none disabled:cursor-not-allowed"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleSubmit();
-                      }}
-                      disabled={questionLimitReached}
-                      aria-label="Send question"
-                      className={`absolute top-1/2 right-3 -translate-y-1/2 h-8 w-8 rounded-full text-white flex items-center justify-center ${questionLimitReached
-                        ? "bg-gray-300 cursor-not-allowed"
-                        : "bg-ht-cyan"
-                        }`}
-                    >
-                      <HTGlyph name="send" size={16} />
-                    </button>
-                  </div>
-
-                  <div className="border-t border-gray-200" />
-
-                  <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSearchWeb();
-                      }}
-                      className={`relative flex items-center justify-between text-sm px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer select-none border-2 min-w-[140px] ${searchWeb
-                        ? "bg-ht-cyan border-ht-cyan text-white hover:bg-ht-cyan-light hover:border-ht-cyan-light shadow-md"
-                        : "bg-white border-gray-300 text-gray-700 hover:border-gray-400 hover:bg-gray-50"
-                        }`}
-                      style={{ WebkitTapHighlightColor: 'transparent' }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <HTGlyph name="globe" size={16} />
-                        <span className="font-medium">Search the web</span>
-                      </div>
-                      <div className={`flex items-center gap-1 ml-2 px-2 py-0.5 rounded-full text-xs font-bold transition-all ${searchWeb
-                        ? "bg-white/30 text-white"
-                        : "bg-gray-200 text-gray-600"
-                        }`}>
-                        {searchWeb ? "ON" : "OFF"}
-                      </div>
-                    </button>
-                  </div>
-                </div>
+                <QuestionComposer initial {...composerProps} />
               </div>
 
               <div className="bg-gradient-to-r from-sky-50 to-gray-50 border border-sky-100 rounded-xl p-4 mb-4 shrink-0">
@@ -1402,74 +1419,7 @@ function AskConversation() {
                     </button>
                   </div>
                 )}
-                <div className="rounded-3xl border border-gray-200 bg-white p-3 flex flex-col gap-3 shadow-sm">
-                  <PropertyContextNotice
-                    context={propertyContext}
-                    onClear={() => handleNewSession({ preserveInput: true })}
-                  />
-                  <div className="relative w-full">
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSubmit();
-                      }}
-                      placeholder="Ask a property question..."
-                      disabled={questionLimitReached}
-                      readOnly={isAnswering}
-                      className="w-full text-base bg-white h-14 pl-4 pr-12 focus:outline-none disabled:cursor-not-allowed rounded-full border border-gray-300"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleSubmit();
-                      }}
-                      aria-label="Send question"
-                      disabled={questionLimitReached}
-                      aria-disabled={isAnswering}
-                      className={`absolute top-1/2 right-4 -translate-y-1/2 h-8 w-8 rounded-full text-white flex items-center justify-center transition
-                        ${questionLimitReached || isAnswering
-                          ? "bg-gray-400 cursor-not-allowed"
-                          : "bg-ht-cyan"
-                        }`}
-                    >
-                      <HTGlyph name="send" size={16} />
-                    </button>
-                  </div>
-
-                  <div className="border-t border-gray-200" />
-
-                  <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSearchWeb();
-                      }}
-                      className={`relative flex items-center justify-between text-sm px-4 py-2 rounded-lg transition-all duration-200 cursor-pointer select-none border-2 min-w-[140px] ${searchWeb
-                        ? "bg-ht-purple border-ht-purple text-white hover:bg-ht-purple-light hover:border-ht-purple-light shadow-md"
-                        : "bg-white border-gray-300 text-gray-700 hover:border-gray-400 hover:bg-gray-50"
-                        }`}
-                      style={{ WebkitTapHighlightColor: 'transparent' }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <HTGlyph name="globe" size={16} />
-                        <span className="font-medium">Search the web</span>
-                      </div>
-                      <div className={`flex items-center gap-1 ml-2 px-2 py-0.5 rounded-full text-xs font-bold transition-all ${searchWeb
-                        ? "bg-white/30 text-white"
-                        : "bg-gray-200 text-gray-600"
-                        }`}>
-                        {searchWeb ? "ON" : "OFF"}
-                      </div>
-                    </button>
-                  </div>
-                </div>
+                <QuestionComposer {...composerProps} />
               </div>
 
               <div className="bg-gradient-to-r from-sky-50 to-gray-50 border border-sky-100 rounded-xl p-4 mt-4 shrink-0">

@@ -1,8 +1,7 @@
 import HTGlyph from "./HTGlyph";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getQuizAnswers,
-  getQuizQuestions,
   updateAllQuizAnswers,
 } from "../api/api";
 
@@ -11,17 +10,18 @@ export default function QuizEditor() {
   const [editing, setEditing] = useState(false);
   const [currentAnswers, setCurrentAnswers] = useState({});
 
-  // Add a loading state to prevent race conditions
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   
   // Add notification state
   const [notification, setNotification] = useState({ show: false, message: '', type: '' });
 
-  // Function to show notifications
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const showNotification = (message, type = 'success') => {
     setNotification({ show: true, message, type });
-    // Auto-hide after 3 seconds
-    setTimeout(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
       setNotification({ show: false, message: '', type: '' });
     }, 3000);
   };
@@ -55,30 +55,26 @@ export default function QuizEditor() {
   useEffect(() => {
     const fetchAnswers = async () => {
       try {
-        const [answersRes] = await Promise.all([
-          getQuizAnswers(),
-          getQuizQuestions(),
-        ]);
-
+        const answersRes = await getQuizAnswers();
         if (answersRes.success && Array.isArray(answersRes.data)) {
           setAnswers(answersRes.data);
-          setCurrentAnswers(generatePrefilledAnswers(answersRes.data));
         } else {
-          console.warn("No answers returned", answersRes);
+          setLoadFailed(true);
         }
       } catch (err) {
-        console.error("Error loading quiz answers", err);
+        setLoadFailed(true);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchAnswers();
   }, []);
 
-  useEffect(() => {
-    if (editing) {
-      setCurrentAnswers(generatePrefilledAnswers(answers));
-    }
-  }, [editing, answers]);
+  const toggleEditing = () => {
+    if (!editing) setCurrentAnswers(generatePrefilledAnswers(answers));
+    setEditing(!editing);
+  };
 
   const handleAnswerChange = (questionId, value) => {
     setCurrentAnswers((prev) => ({ ...prev, [questionId]: value }));
@@ -87,129 +83,52 @@ export default function QuizEditor() {
   const handleSaveAll = async () => {
     if (loading) return; // Prevent multiple simultaneous saves
     
+    const answerList = answers
+      .map(question => ({ question, value: currentAnswers[question.id] }))
+      .filter(({ value }) => Array.isArray(value) ? value.length > 0 : value != null && value !== "");
+
+    // Omitting an answer from the batch leaves its stored value intact.
+    const submitted = new Set(answerList.map(({ question }) => question.id));
+    if (answers.some(q => !submitted.has(q.id) && q.user_answer?.some(row => row.is_answered))) {
+      showNotification("Please replace your saved answers before saving. They can't be left blank.", "error");
+      return;
+    }
+    if (!answerList.length) {
+      showNotification("Enter at least one answer to save your profile.", "error");
+      return;
+    }
+
     setLoading(true);
-  
-    
-    // Better data formatting for the API
-    const answerList = Object.entries(currentAnswers)
-      .filter(([questionId, value]) => {
-        // Only include answers that have actual values
-        if (Array.isArray(value)) {
-          return value.length > 0;
-        }
-        return value !== null && value !== undefined && value !== "";
-      })
-      .map(([questionId, value]) => {
-        const question = answers.find((a) => a.id === Number(questionId));
-        if (!question) {
-          console.warn(`Question not found for ID: ${questionId}`);
-          return null;
-        }
-        
-
-        
-        return { 
-          question, 
-          value,
-          questionId: Number(questionId)
-        };
-      })
-      .filter(item => item !== null); // Remove any null items
-
-
     try {
-      const res = await updateAllQuizAnswers(answerList);
-      
+      const { data } = await updateAllQuizAnswers(answerList);
+      const saved = new Map((data.results || [])
+        .filter(result => result.success && result.data)
+        .map(result => [result.question_id, result.data]));
 
-
-      // Check for success in multiple possible formats
-      const isSuccess = res.success || 
-                       res.data?.success || 
-                       res.status === 200 || 
-                       (res.data && res.data.length > 0);
-
-      if (!isSuccess) {
-        console.error("Save all failed:", res);
-        showNotification("Failed to save answers. Please try again.", "error");
+      // A mixed batch can commit some rows. Keep those for Cancel, but leave
+      // the draft intact so the user can retry the remaining answers.
+      setAnswers(answers.map(question => {
+        const rows = saved.get(question.id);
+        if (!rows) return question;
+        const user_answer = (Array.isArray(rows) ? rows : [rows]).map(row => ({
+          is_answered: true,
+          answer: row.answer,
+          option_id: row.option_id,
+          option_text: question.options?.find(option => option.id === row.option_id)?.text,
+        }));
+        return { ...question, user_answer };
+      }));
+      if (!data.success || answerList.some(({ question }) => !saved.has(question.id))) {
+        showNotification("Some profile answers could not be saved. Check your answers and try again.", "error");
         return;
       }
-
-      
-      // Show success message to user
-      showNotification("Answers saved successfully!", "success");
-      
-      // APPROACH 1: Update local state immediately with saved values
-      const updatedAnswers = answers.map(item => {
-        const savedValue = currentAnswers[item.id];
-        if (savedValue !== undefined) {
-          // Create updated user_answer based on question type
-          let updatedUserAnswer = [];
-          
-          if (item.type === "multiple_choice") {
-            updatedUserAnswer = Array.isArray(savedValue) 
-              ? savedValue.map(optionId => {
-                  const option = item.options?.find(opt => opt.id === optionId);
-                  return {
-                    is_answered: true,
-                    option_id: optionId,
-                    option_text: option?.text || '',
-                    answer: null
-                  };
-                })
-              : [];
-          } else if (item.type === "single_choice") {
-            if (savedValue) {
-              const option = item.options?.find(opt => opt.id === savedValue);
-              updatedUserAnswer = [{
-                is_answered: true,
-                option_id: savedValue,
-                option_text: option?.text || '',
-                answer: null
-              }];
-            }
-          } else if (item.type === "text" || item.type === "rating") {
-            updatedUserAnswer = [{
-              is_answered: true,
-              option_id: null,
-              option_text: null,
-              answer: savedValue
-            }];
-          }
-          
-          return {
-            ...item,
-            user_answer: updatedUserAnswer
-          };
-        }
-        return item;
-      });
-      
-      setAnswers(updatedAnswers);
-      
-      // APPROACH 2: Also try to fetch fresh data from API (but don't wait for it)
-      setTimeout(async () => {
-        try {
-          const updated = await getQuizAnswers();
-          if (updated.success && Array.isArray(updated.data)) {
-            const freshAnswers = updated.data.map(item => ({
-              ...item,
-              user_answer: item.user_answer ? [...item.user_answer] : []
-            }));
-            setAnswers(freshAnswers);
-          }
-        } catch (err) {
-          console.warn("Could not sync with API:", err);
-        }
-      }, 500); // Wait 500ms before trying to sync with API
-      
+      showNotification("Profile saved!", "success");
+      setEditing(false);
     } catch (err) {
-      console.error("Error saving all answers", err);
+      console.warn("Profile request did not complete");
       showNotification("An error occurred while saving. Please try again.", "error");
     } finally {
-      // Always exit edit mode and reset loading, regardless of success/failure
       setLoading(false);
-      setEditing(false);
-      setCurrentAnswers({});
     }
   };
 
@@ -508,8 +427,7 @@ export default function QuizEditor() {
   return (
     <div className="p-6 rounded-xl w-full max-w-full">
       <div className="flex justify-between items-center mb-6 px-4 py-3 rounded-md bg-white border-gray-200 shadow-sm">
-        <h2 className="text-2xl">Edit Questionnaire Answers
-</h2>
+        <h2 className="text-2xl">Your profile</h2>
         <button
           className={`text-sm font-medium rounded-md px-4 py-2 transition 
     ${
@@ -517,13 +435,14 @@ export default function QuizEditor() {
         ? "text-ht-cyan border border-ht-cyan hover:bg-sky-50"
         : "text-white bg-ht-cyan hover:bg-ht-cyan-light"
     }`}
-          onClick={() => setEditing((prev) => !prev)}
+          disabled={loading || loadFailed || !answers.length}
+          onClick={toggleEditing}
         >
           {editing ? "Cancel" : "Edit"}
         </button>
       </div>
 
-      {/* Notification */}
+      {loadFailed && <p role="alert">Unable to load your profile. Please refresh and try again.</p>}
       {notification.show && (
         <div className={`mb-4 p-4 rounded-lg border-l-4 ${
           notification.type === 'success' 
@@ -542,7 +461,7 @@ export default function QuizEditor() {
               <p className="text-sm font-medium">{notification.message}</p>
             </div>
             <div className="ml-auto pl-3">
-              <button aria-label="Close quiz summary"
+              <button aria-label="Dismiss profile message"
                 onClick={() => setNotification({ show: false, message: '', type: '' })}
                 className="inline-flex text-gray-400 hover:text-gray-600"
               >
@@ -553,8 +472,8 @@ export default function QuizEditor() {
         </div>
       )}
 
-      <div className="space-y-6">
-        {answers.map((item, index) => (
+      <fieldset disabled={loading} className="space-y-6">
+        {answers.map((item) => (
           <div
             key={item.id}
             className="bg-white shadow-md rounded-xl p-6 border border-gray-100"
@@ -562,9 +481,6 @@ export default function QuizEditor() {
             <p className="text-base font-semibold text-gray-900 mb-2 ">
               {item.question_text}
             </p>
-            {!editing && (!item.user_answer || item.user_answer.length === 0 || !item.user_answer.some(ua => ua.is_answered)) && (
-              <p className="text-sm text-gray-500 mb-4">Choose one.</p>
-            )}
             <div className="mt-2 text-sm text-gray-700 max-w-xl">
               {editing ? (
                 <>
@@ -576,7 +492,7 @@ export default function QuizEditor() {
             </div>
           </div>
         ))}
-      </div>
+      </fieldset>
       {editing && (
         <div className="mt-6 text-right">
           <button
@@ -588,7 +504,7 @@ export default function QuizEditor() {
                 : "bg-ht-cyan hover:bg-ht-cyan-light text-white"
             }`}
           >
-            {loading ? "Saving..." : "Save Responses"}
+            {loading ? "Saving..." : "Save profile"}
           </button>
         </div>
       )}

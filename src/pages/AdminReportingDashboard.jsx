@@ -102,6 +102,31 @@ function ChartCard({ title, children, loading }) {
   );
 }
 
+function Timeline({ title, loading, chart: Chart, data, children }) {
+  return (
+    <ChartCard title={title} loading={loading}>
+      <ResponsiveContainer width="100%" height="100%">
+        <Chart data={data}>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgb(240 240 240)" />
+          <XAxis
+            dataKey="date"
+            tick={{ fontSize: 11 }}
+            tickFormatter={(d) =>
+              new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+            }
+          />
+          <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+          <Tooltip
+            labelFormatter={(d) => formatDate(d)}
+            contentStyle={{ fontSize: 12, borderRadius: 8 }}
+          />
+          {children}
+        </Chart>
+      </ResponsiveContainer>
+    </ChartCard>
+  );
+}
+
 function ReadinessBadge({ status }) {
   const classes = {
     ready: "bg-green-50 text-green-700 border-green-200",
@@ -447,7 +472,7 @@ export default function AdminReportingDashboard() {
           />
           <KPICard
             icon="task"
-            label="Quiz Completed"
+            label="Profile questions completed"
             value={formatNumber(kpis.quizCompletedCount)}
             subtitle={`of ${formatNumber(kpis.totalQuizUsers)} users`}
             color="indigo"
@@ -481,75 +506,24 @@ export default function AdminReportingDashboard() {
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        <ChartCard title="User Signups Over Time" loading={chartsLoading}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={signupsChart}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgb(240 240 240)" />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 11 }}
-                tickFormatter={(d) =>
-                  new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-                }
-              />
-              <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-              <Tooltip
-                labelFormatter={(d) => formatDate(d)}
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              />
-              <Bar dataKey="count" name="Signups" fill="var(--ht-purple)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
+        <Timeline title="User Signups Over Time" loading={chartsLoading} chart={BarChart} data={signupsChart}>
+          <Bar dataKey="count" name="Signups" fill="var(--ht-purple)" radius={[4, 4, 0, 0]} />
+        </Timeline>
 
-        <ChartCard title="AI Chat Records Over Time" loading={chartsLoading}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={aiUsageChart}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgb(240 240 240)" />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 11 }}
-                tickFormatter={(d) =>
-                  new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-                }
-              />
-              <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-              <Tooltip
-                labelFormatter={(d) => formatDate(d)}
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              />
-              <Line
-                type="monotone"
-                dataKey="count"
-                name="Records"
-                stroke="var(--ht-cyan)"
-                strokeWidth={2}
-                dot={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </ChartCard>
+        <Timeline title="AI Chat Records Over Time" loading={chartsLoading} chart={LineChart} data={aiUsageChart}>
+          <Line
+            type="monotone"
+            dataKey="count"
+            name="Records"
+            stroke="var(--ht-cyan)"
+            strokeWidth={2}
+            dot={false}
+          />
+        </Timeline>
 
-        <ChartCard title="Documents Uploaded Over Time" loading={chartsLoading}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={documentsChart}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgb(240 240 240)" />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 11 }}
-                tickFormatter={(d) =>
-                  new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-                }
-              />
-              <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-              <Tooltip
-                labelFormatter={(d) => formatDate(d)}
-                contentStyle={{ fontSize: 12, borderRadius: 8 }}
-              />
-              <Bar dataKey="count" name="Uploads" fill="var(--ht-green)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
+        <Timeline title="Documents Uploaded Over Time" loading={chartsLoading} chart={BarChart} data={documentsChart}>
+          <Bar dataKey="count" name="Uploads" fill="var(--ht-green)" radius={[4, 4, 0, 0]} />
+        </Timeline>
 
         <ChartCard title="Documents by Category" loading={chartsLoading}>
           {docCategoriesChart.length > 0 ? (
