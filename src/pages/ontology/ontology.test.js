@@ -168,3 +168,26 @@ test('KAN-64 links review storage and preserves the original interactive graph',
   expect(atlas.edges).toContainEqual(expect.objectContaining({source:'approved_actions',col:'task_id',target:'property_tasks'}));
   expect(model.nodes.find(n=>n.id==='intent').mapping).toEqual([]);
 });
+
+test('customer profile answers belong to people and map to the existing question and option keys', () => {
+  const { nodes, edges } = diagram(ontologyHtml);
+  const schema = diagram(databaseHtml);
+  expect(ontologyHtml).toContain(`${nodes.length} concepts · ${edges.length} relationships`);
+  const concept = id => nodes.find(node => node.id === id);
+  expect(concept('profile').title).toBe('Customer profile');
+  expect(concept('profile').description).toContain('does not grant consent');
+  expect(concept('profileanswer').description).toContain('Partners receive no individual answers');
+  expect(edges).toContainEqual(expect.objectContaining({ source: 'profile', target: 'profileanswer' }));
+  for (const [source, col, target, nullable] of [
+    ['profileanswer', 'user_id', 'person', 'NO'],
+    ['profileanswer', 'question_id', 'profilequestion', 'NO'],
+    ['profileanswer', 'option_id', 'profileoption', 'YES'],
+    ['profileoption', 'question_id', 'profilequestion', 'NO'],
+  ]) {
+    const table = concept(source).mapping[0];
+    const parent = concept(target).mapping[0];
+    expect(edges).toContainEqual(expect.objectContaining({ source, target, planned: false }));
+    expect(schema.edges).toContainEqual(expect.objectContaining({ source: table, col, target: parent, targetCol: 'id' }));
+    expect(schema.nodes.find(node => node.id === table).columns).toContainEqual(expect.objectContaining({ name: col, nullable }));
+  }
+});
