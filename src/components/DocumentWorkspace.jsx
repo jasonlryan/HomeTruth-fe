@@ -1,3 +1,4 @@
+import PrivateDocumentPreview from "./PrivateDocumentPreview";
 import SurveyPassages from "./SurveyPassages";
 import HTGlyph from "./HTGlyph";
 import "./workspace.css";
@@ -7,7 +8,6 @@ import remarkGfm from "remark-gfm";
 import {
   askDocumentAI,
   getDocumentChats,
-  getDocumentPreviewFile,
 } from "../api/api";
 
 export default function DocumentWorkspace({
@@ -21,8 +21,6 @@ export default function DocumentWorkspace({
   const [tab, setTab] = useState(savedPassage ? "passages" : initialTab);
   const [pdfPage, setPdfPage] = useState(1);
   const [passagesOpened, setPassagesOpened] = useState(Boolean(savedPassage));
-  const [preview, setPreview] = useState(null);
-  const [previewError, setPreviewError] = useState("");
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
@@ -57,47 +55,14 @@ export default function DocumentWorkspace({
     setHistoryPage(1);
     setHasOlderHistory(false);
     setLoadingOlder(false);
-    setPreview(null);
-    setPreviewError("");
     setQuestion("");
     setError("");
     setAsking(false);
-    const controller = new AbortController();
-    let objectUrl;
+    setPdfPage(1);
     const previousFocus = window.document.activeElement;
     const overflow = window.document.body.style.overflow;
     window.document.body.style.overflow = "hidden";
     closeButton.current?.focus();
-    getDocumentPreviewFile(doc.id, controller.signal)
-      .then(async (blob) => {
-        if (!isCurrent()) return;
-        if (blob.type.includes("json")) {
-          const payload = JSON.parse(await blob.text());
-          if (!payload.success || !payload.data)
-            throw new Error("Preview unavailable");
-          if (!isCurrent()) return;
-          const data = payload.data;
-          setPreview(
-            data.preview_image
-              ? { url: data.preview_image, type: "image/png" }
-              : {
-                  type: "text",
-                  text:
-                    data.preview_content || "No source preview is available.",
-                  complete: data.has_full_content,
-                },
-          );
-        } else {
-          objectUrl = URL.createObjectURL(blob);
-          setPreview({ url: objectUrl, type: blob.type, download: true });
-        }
-      })
-      .catch((err) => {
-        if (isCurrent() && err.code !== "ERR_CANCELED")
-          setPreviewError(
-            "The file preview could not be loaded. You can still ask about this document.",
-          );
-      });
     getDocumentChats(doc.id, { page: 1, limit: 100 })
       .then((response) => {
         if (isCurrent()) {
@@ -117,9 +82,7 @@ export default function DocumentWorkspace({
       });
     return () => {
       alive.current = false;
-      controller.abort();
       request.current?.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
       window.document.body.style.overflow = overflow;
       if (previousFocus?.isConnected) previousFocus.focus();
     };
@@ -294,57 +257,7 @@ export default function DocumentWorkspace({
               aria-labelledby="document-tab-preview"
               hidden={tab !== "preview"}
             >
-              {previewError ? (
-                <p role="alert" className="p-4">
-                  {previewError}
-                </p>
-              ) : !preview ? (
-                <p role="status" className="flex items-center gap-2 p-5">
-                  <HTGlyph name="loading" className="animate-spin" size={18} />
-                  Loading document preview…
-                </p>
-              ) : (
-                <>
-                  {preview.type === "text" ? (
-                    <div>
-                      <p className="mb-3 text-sm ht-workspace-muted">
-                        Source text
-                        {preview.complete === false
-                          ? " · extracted preview"
-                          : ""}
-                      </p>
-                      <pre className="max-h-[58vh] overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-5 font-chat text-sm leading-7">
-                        {preview.text}
-                      </pre>
-                    </div>
-                  ) : preview.type.includes("pdf") ? (
-                    <iframe
-                      src={pdfPage === 1 ? preview.url : `${preview.url}#page=${pdfPage}`}
-                      title={`Preview of ${doc.name}`}
-                      className="h-[58vh] w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)]"
-                    />
-                  ) : preview.type.startsWith("image/") ? (
-                    <img
-                      src={preview.url}
-                      alt={doc.name}
-                      className="max-h-[58vh] max-w-full object-contain"
-                    />
-                  ) : (
-                    <p className="py-6">
-                      This file can be downloaded for viewing.
-                    </p>
-                  )}
-                  {preview.download && (
-                    <a
-                      className="mt-4 inline-block text-sm ht-workspace-link"
-                      href={preview.url}
-                      download={doc.name}
-                    >
-                      Download source document
-                    </a>
-                  )}
-                </>
-              )}
+              <PrivateDocumentPreview key={doc.id} doc={doc} pdfPage={pdfPage} />
             </div>
             {canReadPassages && (
               <div id="document-panel-passages" role="tabpanel" aria-labelledby="document-tab-passages" hidden={tab !== "passages"}>

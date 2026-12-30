@@ -1,3 +1,4 @@
+import PrivateDocumentPreview from "../components/PrivateDocumentPreview";
 import HTGlyph from "../components/HTGlyph";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -5,7 +6,7 @@ import AnswerMarkdown from "../components/AnswerMarkdown";
 import PropertyCard from "../components/PropertyCard";
 import PropertyDetailModal from "../components/PropertyDetailModal";
 import PageTitle from "../components/PageTitle";
-import { getAllSavedItems, getUserDocuments, getDocumentPreview } from "../api/api";
+import { getAllSavedItems, getUserDocuments } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 
 export default function Dashboard() {
@@ -21,31 +22,6 @@ export default function Dashboard() {
   const [userDocuments, setUserDocuments] = useState([]);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [selectedDocument, setSelectedDocument] = useState(null);
-  const [showDocumentModal, setShowDocumentModal] = useState(false);
-  const [documentPreview, setDocumentPreview] = useState(null);
-  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
-  const [previewError, setPreviewError] = useState(null);
-
-  // Function to handle document preview
-  const handleDocumentPreview = async (document) => {
-    setSelectedDocument(document);
-    setShowDocumentModal(true);
-    setDocumentPreview(null);
-    setPreviewError(null);
-    
-    // Fetch document preview
-    if (document?.id) {
-      setIsLoadingPreview(true);
-      try {
-        const preview = await getDocumentPreview(document.id);
-        setDocumentPreview(preview);
-      } catch (error) {
-        setPreviewError(`Failed to load document preview: ${error.response?.data?.message || error.message}`);
-      } finally {
-        setIsLoadingPreview(false);
-      }
-    }
-  };
 
   // Function to fetch user documents
   const fetchUserDocuments = async () => {
@@ -330,7 +306,7 @@ export default function Dashboard() {
                         })()}
                       </p>
                       <button
-                        onClick={() => handleDocumentPreview(doc)}
+                        onClick={() => setSelectedDocument(doc)}
                         className="text-gray-500 hover:text-gray-700 transition-colors"
                         title="Preview document"
                       >
@@ -503,7 +479,7 @@ export default function Dashboard() {
       )}
 
       {/* Document Preview Modal */}
-      {showDocumentModal && selectedDocument && (
+      {selectedDocument && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] flex flex-col">
             {/* Modal Header */}
@@ -517,7 +493,7 @@ export default function Dashboard() {
                 </p>
               </div>
               <button aria-label="Close document"
-                onClick={() => setShowDocumentModal(false)}
+                onClick={() => setSelectedDocument(null)}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
               >
                 <HTGlyph name="close" size={24} />
@@ -526,63 +502,7 @@ export default function Dashboard() {
 
             {/* Modal Content */}
             <div className="flex-1 overflow-y-auto p-6">
-              {/* Document Preview Area */}
-              <div className="mb-6">
-                <div className="bg-gray-100 rounded-lg h-96 flex items-center justify-center border-2 border-dashed border-gray-300 overflow-hidden">
-                  {isLoadingPreview ? (
-                    <div className="text-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-ht-cyan mx-auto mb-4"></div>
-                      <p className="text-gray-500">Loading document preview...</p>
-                    </div>
-                  ) : previewError ? (
-                    <div className="text-center">
-                      <HTGlyph name="document" size={48} className="text-red-400 mb-4 block" />
-                      <p className="text-red-500 text-lg">Preview Error</p>
-                      <p className="text-red-400 text-sm">{previewError}</p>
-                    </div>
-                  ) : documentPreview ? (
-                    <div className="w-full h-full flex items-center justify-center">
-                      {documentPreview.imageUrl || documentPreview.image || documentPreview.preview_url ? (
-                        <img 
-                          src={documentPreview.imageUrl || documentPreview.image || documentPreview.preview_url} 
-                          alt="Document Preview" 
-                          className="max-w-full max-h-full object-contain"
-                        />
-                      ) : documentPreview.preview_content ? (
-                        <div className="p-4 text-left w-full h-full overflow-auto">
-                          <div className="whitespace-pre-wrap text-sm text-gray-700">
-                            {documentPreview.preview_content}
-                          </div>
-                        </div>
-                      ) : documentPreview.text || documentPreview.content ? (
-                        <div className="p-4 text-left w-full h-full overflow-auto">
-                          <div className="whitespace-pre-wrap text-sm text-gray-700">
-                            {documentPreview.text || documentPreview.content}
-                          </div>
-                        </div>
-                      ) : documentPreview.url || documentPreview.previewUrl ? (
-                        <iframe 
-                          src={documentPreview.url || documentPreview.previewUrl} 
-                          className="w-full h-full border-0"
-                          title="Document Preview"
-                        />
-                      ) : (
-                        <div className="text-center">
-                          <HTGlyph name="document" size={48} className="text-gray-400 mb-4 block" />
-                          <p className="text-gray-500 text-lg">Document Preview</p>
-                          <p className="text-gray-400 text-sm">Preview format not supported</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-center">
-                      <HTGlyph name="document" size={48} className="text-gray-400 mb-4 block" />
-                      <p className="text-gray-500 text-lg">Document Preview</p>
-                      <p className="text-gray-400 text-sm">Preview format not supported</p>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <PrivateDocumentPreview key={selectedDocument.id} doc={selectedDocument} />
 
               {/* Document Details */}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">

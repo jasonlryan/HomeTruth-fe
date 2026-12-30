@@ -659,9 +659,11 @@ const buildVisualPartnerInvite = (code, options = {}) => {
   };
 };
 
+const knowledgeText = "Knowledge base preview content for local visual review. ".repeat(15);
 const knowledgeDocuments = [
   {
     id: "kb-1",
+    text_available: true,
     document_id: "kb-1",
     title: "Buying process glossary",
     category: "General",
@@ -674,6 +676,7 @@ const knowledgeDocuments = [
   },
   {
     id: "kb-2",
+    text_available: false,
     document_id: "kb-2",
     title: "Leasehold risk guide",
     category: "Leasehold",
@@ -1370,7 +1373,7 @@ export function installVisualReviewApiMock() {
     if (method === "get" && path === "/api/documents/documents") {
       return toAxiosResponse(config, {
         success: true,
-        data: { documents: knowledgeDocuments, total: knowledgeDocuments.length },
+        data: { documents: knowledgeDocuments, total_count: knowledgeDocuments.length },
       });
     }
 
@@ -1393,11 +1396,22 @@ export function installVisualReviewApiMock() {
       });
     }
 
-    if (method === "get" && path.includes("/api/documents/documents/") && path.endsWith("/preview")) {
+    const source = path.match(/^\/api\/documents\/documents\/([^/]+)\/(preview|download)$/);
+    if (method === "get" && source) {
+      const doc = knowledgeDocuments.find(row => row.id === source[1]);
+      if (!doc) return toAxiosError(config, { success: false }, 404);
+      const text = doc.text_available ? knowledgeText : "";
+      if (source[2] === "download") {
+        if (!text) return toAxiosError(config, { success: false }, 404);
+        return toAxiosResponse(config, new Blob([text], { type: "text/plain" }));
+      }
       return toAxiosResponse(config, {
         success: true,
         data: {
-          preview_content: "Knowledge base preview content for local visual review.",
+          preview: text.length > 500 ? text.slice(0, 500) + "..." : text,
+          full_content_length: text.length,
+          preview_length: 500,
+          has_more_content: text.length > 500,
         },
       });
     }
