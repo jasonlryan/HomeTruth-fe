@@ -2,14 +2,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom";
 import KnowledgeBaseAdmin from "./KnowledgeBaseAdmin";
 import { getKnowledgeBaseDocuments as list, deleteKnowledgeBaseDocument as remove,
-  addKnowledgeBaseEntry as add } from "../api/api";
+  downloadKnowledgeBaseDocument as download, addKnowledgeBaseEntry as add } from "../api/api";
 
 jest.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: { role: "admin" } }) }));
 jest.mock("./IndexedRecords", () => () => null);
-jest.mock("jspdf", () => jest.fn());
 jest.mock("../api/api", () => ({
   getKnowledgeBaseDocuments: jest.fn(), deleteKnowledgeBaseDocument: jest.fn(),
-  addKnowledgeBaseEntry: jest.fn(),
+  downloadKnowledgeBaseDocument: jest.fn(), addKnowledgeBaseEntry: jest.fn(),
 }));
 
 const response = (title, total = 1) => ({
@@ -115,4 +114,96 @@ test("adding a file refreshes the active filter", async () => {
   expect(JSON.parse(form.get("tags"))).toEqual(["homebuying"]);
   expect(await screen.findByText("Winter guide", {}, { timeout: 4000 })).toBeVisible();
   expect(list).toHaveBeenLastCalledWith({ page: 1, limit: 10, search: "winter" });
+});
+
+test("only available text can be downloaded and HTTP failures never produce a fallback file", async () => {
+  list.mockResolvedValue({ data: { documents: [
+    { id: 1, title: "Report/2026", text_available: true }, { id: 2, title: "Missing", text_available: false },
+  ], total_count: 2 } });
+  const blob = new Blob(["long text".repeat(150)], { type: "text/plain" });
+  download.mockResolvedValueOnce({ data: blob }).mockRejectedValueOnce(new Error("offline"));
+  URL.createObjectURL = jest.fn(() => "blob:report");
+  URL.revokeObjectURL = jest.fn();
+  const save = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    open();
+    expect(await screen.findByRole("button", { name: "Text unavailable" })).toBeDisabled();
+    click("Download text");
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:report"));
+    expect(download).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+    expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
+    expect(save.mock.instances[0].download).toBe("Report-2026.txt");
+    click("Download text");
+    expect(await screen.findByText(/could not be downloaded/)).toBeVisible();
+    expect(save).toHaveBeenCalledTimes(1);
+  } finally {
+    save.mockRestore();
+  }
+});
+
+function fillEntry() {
+  click("Add Knowledge");
+  for (const [ph, value] of [[/First-time Buyer/, "Guide"], [/Buying Process/, "Home"],
+    [/lease_agreement/, "guide"], [/Government Website/, "Test"]]) {
+    fireEvent.change(screen.getByPlaceholderText(ph), { target: { value } });
+  }
+  click("homebuying");
+}
+
+test("mixed results retain only failed URLs with stable IDs for retry", async () => {
+  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    open();
+    await screen.findByText("Library");
+    fillEntry();
+    click("Add URL");
+    document.querySelectorAll('input[type="url"]').forEach((input, i) =>
+      fireEvent.change(input, { target: { value: "https://example.invalid/" + i } }));
+    add.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({});
+    click("Add to Knowledge Base");
+    expect(await screen.findByText(/Failed URLs/)).toHaveTextContent("example.invalid/1");
+    expect(screen.queryByDisplayValue("https://example.invalid/0")).toBeNull();
+    click("Add to Knowledge Base");
+    await screen.findByText(/Successfully added 1 URL/);
+    expect(add.mock.calls.map(([entry]) => entry.documentId)).toEqual(["guide_1", "guide_2", "guide_2"]);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test("one manual submission cannot clear a new draft after closing and reopening", async () => {
+  open();
+  await screen.findByText("Library");
+  jest.useFakeTimers();
+  try {
+    fillEntry();
+    fireEvent.change(screen.getByPlaceholderText(/Enter the knowledge/), { target: { value: "Content" } });
+    let finish;
+    add.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    click("Add to Knowledge Base");
+    expect(screen.getByRole("button", { name: /Adding/ })).toBeDisabled();
+    await act(async () => finish({}));
+    expect(add).toHaveBeenCalledTimes(1);
+    fillEntry();
+    click("Cancel");
+    fillEntry();
+    act(() => jest.advanceTimersByTime(3100));
+    expect(screen.getByPlaceholderText(/First-time Buyer/)).toHaveValue("Guide");
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("leaving the library aborts the download even if the old request resolves", async () => {
+  list.mockResolvedValue({ data: { documents: [{ id: 3, title: "Report", text_available: true }], total_count: 1 } });
+  let finish;
+  download.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  URL.createObjectURL = jest.fn();
+  open();
+  await screen.findByText("Report");
+  click("Download text");
+  click("Add Knowledge");
+  expect(download.mock.calls[0][1].aborted).toBe(true);
+  await act(async () => finish({ data: new Blob(["late"], { type: "text/plain" }) }));
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
 });

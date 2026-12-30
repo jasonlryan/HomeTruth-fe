@@ -4,9 +4,9 @@ import IndexedRecords from "./IndexedRecords";
 import HTGlyph from "../components/HTGlyph";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { addKnowledgeBaseEntry, getKnowledgeBaseStats, deleteKnowledgeBaseDocument, getKnowledgeBaseDocumentPreview, downloadKnowledgeBaseDocument } from "../api/api";
+import { addKnowledgeBaseEntry, getKnowledgeBaseStats, deleteKnowledgeBaseDocument, downloadKnowledgeBaseDocument } from "../api/api";
 import { useAuth } from "../context/AuthContext";
-import jsPDF from "jspdf";
+import { downloadKnowledgeText } from "../utils/downloadKnowledgeText";
 
 export default function KnowledgeBaseAdmin() {
   const navigate = useNavigate();
@@ -14,7 +14,8 @@ export default function KnowledgeBaseAdmin() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
-  const [urlInputs, setUrlInputs] = useState([""]);
+  const [urlInputs, setUrlInputs] = useState([{ id: 1, url: "" }]);
+  const nextUrlId = useRef(2);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState("");
@@ -23,6 +24,8 @@ export default function KnowledgeBaseAdmin() {
   const [source, setSource] = useState("");
   const [tags, setTags] = useState([]);
   const [customTag, setCustomTag] = useState("");
+  const downloadRequest = useRef(null);
+  const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
@@ -39,6 +42,10 @@ export default function KnowledgeBaseAdmin() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [docToDelete, setDocToDelete] = useState(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    return () => downloadRequest.current?.abort();
+  }, [showDocumentLibrary, showAddForm, submittedSearch, currentPage, user?.id]);
 
   // Check if user is admin
   useEffect(() => {
@@ -86,12 +93,10 @@ export default function KnowledgeBaseAdmin() {
     search("");
   };
 
-  const handleAddKnowledge = () => {
-    setShowAddForm(true);
-    setSubmitError("");
-    setSubmitSuccess("");
+  const resetEntry = () => {
     setSelectedFile(null);
-    setUrlInputs([""]);
+    setUrlInputs([{ id: 1, url: "" }]);
+    nextUrlId.current = 2;
     setTitle("");
     setContent("");
     setCategory("");
@@ -100,6 +105,13 @@ export default function KnowledgeBaseAdmin() {
     setSource("");
     setTags([]);
     setCustomTag("");
+  };
+
+  const handleAddKnowledge = () => {
+    resetEntry();
+    setSubmitError("");
+    setSubmitSuccess("");
+    setShowAddForm(true);
   };
 
   const handleFileSelect = (e) => {
@@ -145,7 +157,7 @@ export default function KnowledgeBaseAdmin() {
   };
 
   const handleAddUrlField = () => {
-    setUrlInputs([...urlInputs, ""]);
+    setUrlInputs([...urlInputs, { id: nextUrlId.current++, url: "" }]);
   };
 
   const handleRemoveUrlField = (index) => {
@@ -156,7 +168,7 @@ export default function KnowledgeBaseAdmin() {
 
   const handleUrlInputChange = (index, value) => {
     const newUrls = [...urlInputs];
-    newUrls[index] = value;
+    newUrls[index] = { ...newUrls[index], url: value };
     setUrlInputs(newUrls);
   };
 
@@ -165,6 +177,7 @@ export default function KnowledgeBaseAdmin() {
   };
 
   const handleSubmit = async () => {
+    if (submitting.current) return;
     setSubmitError("");
     setSubmitSuccess("");
 
@@ -196,8 +209,8 @@ export default function KnowledgeBaseAdmin() {
 
     // Get all non-empty URLs
     const urls = urlInputs
-      .map(url => url.trim())
-      .filter(url => url.length > 0 && (url.startsWith('http://') || url.startsWith('https://')));
+      .map(({ id, url }) => ({ id, url: url.trim() }))
+      .filter(row => row.url);
 
     // At least one of URL, file, or content must be provided
     if (urls.length === 0 && !selectedFile && !content.trim()) {
@@ -211,11 +224,12 @@ export default function KnowledgeBaseAdmin() {
     }
 
     // Validate URLs if provided
-    if (urlInputs.some(url => url.trim().length > 0) && urls.length === 0) {
+    if (urls.some(({ url }) => !/^https?:\/\//i.test(url))) {
       setSubmitError("Please enter valid URLs (must start with http:// or https://).");
       return;
     }
 
+    submitting.current = true;
     setIsSubmitting(true);
     try {
 
@@ -224,14 +238,15 @@ export default function KnowledgeBaseAdmin() {
         let successCount = 0;
         let errorCount = 0;
         const errors = [];
+        const failedUrls = [];
 
-        for (const url of urls) {
+        for (const { id, url } of urls) {
           try {
             // Prepare payload for each URL
             const payload = {
               title: title.trim(),
               category: category.trim() || undefined,
-              documentId: `${documentId.trim()}_${urls.indexOf(url) + 1}` || undefined,
+              documentId: `${documentId.trim()}_${id}`,
               priority: priority || "Normal",
               source: source.trim() || undefined,
               tags: tags.length > 0 ? tags : undefined,
@@ -249,6 +264,7 @@ export default function KnowledgeBaseAdmin() {
           } catch (error) {
             console.error(`Error adding URL ${url}:`, error);
             errorCount++;
+            failedUrls.push({ id, url });
             errors.push(`${url}: ${getErrorMessage(error, "Failed to add")}`);
           }
         }
@@ -258,30 +274,15 @@ export default function KnowledgeBaseAdmin() {
           setSubmitSuccess(`Successfully added ${successCount} URL${successCount > 1 ? 's' : ''} to knowledge base!`);
         } else if (successCount > 0 && errorCount > 0) {
           setSubmitSuccess(`Successfully added ${successCount} URL${successCount > 1 ? 's' : ''}, but ${errorCount} failed.`);
-          setSubmitError(`Failed URLs:\n${errors.join('\n')}`);
+          setUrlInputs(failedUrls);
+          refresh();
+          return setSubmitError(`Failed URLs:\n${errors.join('\n')}`);
         } else {
           setSubmitError(`Failed to add URLs:\n${errors.join('\n')}`);
-          setIsSubmitting(false);
           return;
         }
 
-        refresh();
-
-        setTimeout(() => {
-          setShowAddForm(false);
-          // Reset form
-          setSelectedFile(null);
-          setUrlInputs([""]);
-          setTitle("");
-          setContent("");
-          setCategory("");
-          setDocumentId("");
-          setPriority("Normal");
-          setSource("");
-          setTags([]);
-          setCustomTag("");
-        }, 3000);
-        setIsSubmitting(false);
+        finishEntry();
         return;
       }
 
@@ -308,43 +309,27 @@ export default function KnowledgeBaseAdmin() {
       }
 
       setSubmitSuccess("Knowledge entry added successfully!");
-      
-      refresh();
-      
-      setTimeout(() => {
-        setShowAddForm(false);
-        // Reset form
-        setSelectedFile(null);
-        setUrlInputs([""]);
-        setTitle("");
-        setContent("");
-        setCategory("");
-        setDocumentId("");
-        setPriority("Normal");
-        setSource("");
-        setTags([]);
-        setCustomTag("");
-      }, 2000);
+      finishEntry();
     } catch (error) {
       console.error("Error adding knowledge entry:", error);
       setSubmitError(getErrorMessage(error, "Failed to add knowledge entry. Please try again."));
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
 
-  const handleCancel = () => {
+  const finishEntry = () => {
+    resetEntry();
     setShowAddForm(false);
-    setSelectedFile(null);
-    setUrlInputs([""]);
-    setTitle("");
-    setContent("");
-    setCategory("");
-    setDocumentId("");
-    setPriority("Normal");
-    setSource("");
-    setTags([]);
-    setCustomTag("");
+    setShowDocumentLibrary(true);
+    setShowStats(false);
+    refresh();
+  };
+
+  const handleCancel = () => {
+    resetEntry();
+    setShowAddForm(false);
     setSubmitError("");
     setSubmitSuccess("");
   };
@@ -356,220 +341,19 @@ export default function KnowledgeBaseAdmin() {
   };
 
   const handleDownloadDocument = async (doc) => {
-    const docId = doc.id || doc.document_id || doc.document_hash;
-    if (!docId) {
-      setSubmitError("Document ID not found.");
-      setTimeout(() => setSubmitError(""), 5000);
-      return;
-    }
-
-    // Helper function to convert content to PDF
-    const convertToPDF = (content, title) => {
-      const pdf = new jsPDF();
-      
-      // Set title
-      const documentTitle = title || 'Document';
-      pdf.setFontSize(16);
-      pdf.text(documentTitle, 14, 20);
-      
-      // Add line
-      pdf.setLineWidth(0.5);
-      pdf.line(14, 25, 196, 25);
-      
-      // Prepare content
-      const text = String(content);
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 14;
-      const maxWidth = pageWidth - (margin * 2);
-      const lineHeight = 7;
-      
-      // Split text into lines that fit the page width
-      pdf.setFontSize(10);
-      const lines = pdf.splitTextToSize(text, maxWidth);
-      
-      let y = 35;
-      lines.forEach((line) => {
-        // Check if we need a new page
-        if (y + lineHeight > pageHeight - margin) {
-          pdf.addPage();
-          y = margin;
-        }
-        pdf.text(line, margin, y);
-        y += lineHeight;
-      });
-      
-      return pdf;
-    };
-
+    downloadRequest.current?.abort();
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setSubmitError("");
+    setSubmitSuccess("");
     try {
-      // First, try the dedicated download endpoint
-      try {
-        const response = await downloadKnowledgeBaseDocument(docId);
-        const contentType = response.headers['content-type'] || '';
-        
-        // If it's already a PDF, download it directly
-        if (contentType.includes('application/pdf') || contentType.includes('pdf')) {
-          const blob = new Blob([response.data], { type: 'application/pdf' });
-          const url = window.URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          
-          let filename = doc.title || 'document';
-          filename = filename.replace(/[<>:"/\\|?*]/g, '_').trim();
-          if (!filename || filename.length === 0) {
-            filename = 'document';
-          }
-          if (!filename.toLowerCase().endsWith('.pdf')) {
-            filename = `${filename}.pdf`;
-          }
-          
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          window.URL.revokeObjectURL(url);
-          
-          setSubmitSuccess("Document downloaded successfully!");
-          setTimeout(() => setSubmitSuccess(""), 3000);
-          return;
-        }
-        
-        // If not PDF, convert the blob to text and then to PDF
-        let text = '';
-        if (response.data instanceof Blob) {
-          text = await response.data.text();
-        } else {
-          text = String(response.data);
-        }
-        const pdf = convertToPDF(text, doc.title);
-        const pdfBlob = pdf.output('blob');
-        const url = window.URL.createObjectURL(pdfBlob);
-        const link = document.createElement('a');
-        link.href = url;
-        
-        let filename = doc.title || 'document';
-        filename = filename.replace(/[<>:"/\\|?*]/g, '_').trim();
-        if (!filename || filename.length === 0) {
-          filename = 'document';
-        }
-        if (!filename.toLowerCase().endsWith('.pdf')) {
-          filename = `${filename}.pdf`;
-        }
-        
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
-        
-        setSubmitSuccess("Document downloaded as PDF!");
-        setTimeout(() => setSubmitSuccess(""), 3000);
-        return;
-      } catch (downloadError) {
-        // If download endpoint fails, try to get content from preview
-      }
-
-      // Get content from preview endpoint and download as text file
-      try {
-        const previewResponse = await getKnowledgeBaseDocumentPreview(docId);
-        const previewData = previewResponse?.data || previewResponse;
-        
-        
-        // Try to extract content from various possible fields
-        let content = previewData?.preview_content || 
-                      previewData?.content || 
-                      previewData?.text || 
-                      previewData?.body ||
-                      previewData?.data ||
-                      previewData?.document_content ||
-                      previewData?.file_content;
-        
-        // If content is an object, try to stringify it
-        if (content && typeof content === 'object') {
-          try {
-            content = JSON.stringify(content, null, 2);
-          } catch {
-            content = String(content);
-          }
-        }
-        
-        // Also check if the document itself has content
-        if (!content || (typeof content === 'string' && content.length === 0)) {
-          content = doc.content || doc.text || doc.body || doc.document_content;
-        }
-        
-        if (content && typeof content === 'string' && content.length > 0) {
-          // Convert content to PDF
-          const pdf = convertToPDF(content, doc.title);
-          const pdfBlob = pdf.output('blob');
-          const url = window.URL.createObjectURL(pdfBlob);
-          const link = document.createElement('a');
-          link.href = url;
-          
-          let filename = doc.title || 'document';
-          filename = filename.replace(/[<>:"/\\|?*]/g, '_').trim();
-          if (!filename || filename.length === 0) {
-            filename = 'document';
-          }
-          if (!filename.toLowerCase().endsWith('.pdf')) {
-            filename = `${filename}.pdf`;
-          }
-          link.download = filename;
-          
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          window.URL.revokeObjectURL(url);
-          
-          setSubmitSuccess("Document downloaded as PDF!");
-          setTimeout(() => setSubmitSuccess(""), 3000);
-          return;
-        }
-      } catch (previewError) {
-        console.error("Preview endpoint error:", previewError);
-      }
-
-      // Fallback: Create a PDF with document metadata
-      const documentInfo = [
-        `Document: ${doc.title || 'Untitled'}`,
-        `Document ID: ${doc.document_id || doc.document_hash || doc.id || 'N/A'}`,
-        `Category: ${doc.category || 'N/A'}`,
-        `Source: ${doc.source || doc.source_url || 'N/A'}`,
-        `Tags: ${doc.tags?.join(', ') || 'N/A'}`,
-        `Chunks: ${doc.chunks_count || 0}`,
-        `Created: ${doc.created_at || doc.processed_at_raw || 'N/A'}`,
-        `File Type: ${doc.file_type || doc.file_extension || 'N/A'}`,
-        '',
-        'Note: Document content is not available for download.',
-        'Please contact the administrator or use the preview feature to view the document.',
-      ].join('\n');
-      
-      const pdf = convertToPDF(documentInfo, `${doc.title || 'Document'} - Metadata`);
-      const pdfBlob = pdf.output('blob');
-      const url = window.URL.createObjectURL(pdfBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      
-      let filename = `${doc.title || 'document'}_info`;
-      filename = filename.replace(/[<>:"/\\|?*]/g, '_').trim();
-      if (!filename || filename.length === 0) {
-        filename = 'document_info';
-      }
-      filename = `${filename}.pdf`;
-      link.download = filename;
-      
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      
-      setSubmitSuccess("Document information downloaded as PDF.");
-      setTimeout(() => setSubmitSuccess(""), 3000);
-    } catch (error) {
-      console.error("Error downloading document:", error);
-      setSubmitError(getErrorMessage(error, "Failed to download document."));
-      setTimeout(() => setSubmitError(""), 5000);
+      const response = await downloadKnowledgeBaseDocument(doc.id, controller.signal);
+      if (controller.signal.aborted) return;
+      downloadKnowledgeText(response.data, doc.title);
+      setSubmitSuccess("Document text downloaded.");
+    } catch {
+      if (controller.signal.aborted) return;
+      setSubmitError("Document text could not be downloaded. Refresh the library and try again.");
     }
   };
 
@@ -582,6 +366,9 @@ export default function KnowledgeBaseAdmin() {
     if (!docToDelete) return;
 
     const docId = docToDelete.id || docToDelete.document_id || docToDelete.document_hash;
+    downloadRequest.current?.abort();
+    setSubmitSuccess("");
+    setSubmitError("");
     setDeletingDocId(docId);
     setShowDeleteModal(false);
     
@@ -592,11 +379,9 @@ export default function KnowledgeBaseAdmin() {
 
       // Show success message
       setSubmitSuccess("Document deleted successfully!");
-      setTimeout(() => setSubmitSuccess(""), 3000);
     } catch (error) {
       console.error("Error deleting document:", error);
       setSubmitError(getErrorMessage(error, "Failed to delete document."));
-      setTimeout(() => setSubmitError(""), 5000);
     } finally {
       setDeletingDocId(null);
       setDocToDelete(null);
@@ -699,6 +484,7 @@ export default function KnowledgeBaseAdmin() {
         <div className="flex flex-wrap items-center gap-3">
           <Link to="/" className="text-sm text-[var(--color-accent)] underline">View public site</Link>
           <button
+            disabled={showAddForm}
             onClick={handleAddKnowledge}
             className="bg-ht-purple hover:bg-ht-purple-light text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
           >
@@ -728,7 +514,7 @@ export default function KnowledgeBaseAdmin() {
             <h2 className="text-xl font-semibold text-gray-900">Add New Knowledge</h2>
           </div>
 
-          <div className="space-y-6">
+          <fieldset disabled={isSubmitting} className="space-y-6">
             {/* URLs to Scrape - Multi-Link Upload */}
             <div>
               <div className="flex items-center justify-between mb-2">
@@ -745,8 +531,8 @@ export default function KnowledgeBaseAdmin() {
                 </button>
               </div>
               <div className="space-y-2">
-                {urlInputs.map((url, index) => (
-                  <div key={index} className="flex items-center gap-2">
+                {urlInputs.map(({ id, url }, index) => (
+                  <div key={id} className="flex items-center gap-2">
                     <input
                       type="url"
                       value={url}
@@ -1006,7 +792,7 @@ export default function KnowledgeBaseAdmin() {
                 Cancel
               </button>
             </div>
-          </div>
+          </fieldset>
         </div>
       ) : (
         <>
@@ -1269,11 +1055,12 @@ export default function KnowledgeBaseAdmin() {
                           {/* Action Buttons - Stacked Vertically */}
                           <div className="flex flex-col gap-2 ml-4">
                             <button
+                              disabled={!doc.text_available}
                               onClick={() => handleDownloadDocument(doc)}
                               className="px-3 py-1.5 bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 rounded text-xs font-medium transition-colors flex items-center gap-1.5"
                             >
                               <HTGlyph name="download" size={16} />
-                              Download
+                              {doc.text_available ? "Download text" : "Text unavailable"}
                             </button>
                             <button
                               onClick={() => handleDeleteClick(doc)}
