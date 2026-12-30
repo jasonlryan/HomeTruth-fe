@@ -714,7 +714,7 @@ const parsePayload = (payload) => {
   }
 };
 
-function installVisualReviewApiMock() {
+export function installVisualReviewApiMock() {
   if (window.__HT_VISUAL_REVIEW_API_MOCK__) return;
 
   api.defaults.adapter = async (config) => {
